@@ -1,0 +1,33 @@
+# Baseline configuration for Composed Image Retrieval (CS419)
+# All models must be open-source & open-weight, total parameters <= 4B.
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/index
+
+encoder:
+  hf_id: google/siglip2-large-patch16-256
+  loader: openclip          # openclip | hf_clip | mexma_siglip2 | siglip2_naflex | fgclip2
+  dim: 1024
+  context_length: 64
+  device: auto              # auto | cuda | cpu
+  dtype: auto               # auto -> float16 on cuda, float32 on cpu
+  normalized: true
+
+fusion:
+  method: slerp             # slerp | weighted_sum | combiner
+  alpha: 0.5                # weight for reference image vs modification text
+
+retrieval:
+  top_k: 50                 # 1 <= K <= 50 per CS419 specification
+  rerank_candidate_k: 100
+
+rerank:
+  enabled: false
+  backend: transformers
+  model: Salesforce/blip2-itm-vit-g-coco
+  mode: itm                 # itc | itm
+  device: auto
+  dtype: auto
+  batch_size: 1

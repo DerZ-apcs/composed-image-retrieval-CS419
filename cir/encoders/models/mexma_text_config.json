@@ -1,0 +1,21 @@
+{
+  "model_type": "xlm-roberta",
+  "architectures": ["XLMRobertaModel"],
+  "vocab_size": 250002,
+  "hidden_size": 1024,
+  "num_hidden_layers": 24,
+  "num_attention_heads": 16,
+  "intermediate_size": 4096,
+  "hidden_act": "gelu",
+  "max_position_embeddings": 514,
+  "type_vocab_size": 1,
+  "layer_norm_eps": 1e-05,
+  "attention_probs_dropout_prob": 0.1,
+  "hidden_dropout_prob": 0.1,
+  "initializer_range": 0.02,
+  "position_embedding_type": "absolute",
+  "bos_token_id": 0,
+  "eos_token_id": 2,
+  "pad_token_id": 1,
+  "classifier_dropout": null
+}

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+dist/
+build/
+
+# Data, artifacts & model caches
+data/
+artifacts/
+.cache/
+*.npy
+*.npz
+*.pt
+*.pth
+*.safetensors
+
+# Local config overrides
+configs/local.yaml
