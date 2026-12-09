@@ -15,7 +15,7 @@ import json
 
 import numpy as np
 
-SUPPORTED_LOADERS = ("openclip", "hf_clip", "mexma_siglip2", "siglip2_naflex", "fgclip2")
+SUPPORTED_LOADERS = ("openclip", "hf_clip", "bge_vl", "mexma_siglip2", "siglip2_naflex", "fgclip2")
 
 
 @contextmanager
@@ -180,6 +180,8 @@ class TextEncoder:
             self._load_mexma()
         elif self.loader == "fgclip2":
             self._load_fgclip2()
+        elif self.loader == "bge_vl":
+            self._load_bge_vl()
         else:
             self._load_hf_clip()
 
@@ -440,6 +442,22 @@ class TextEncoder:
         for p in self.model.parameters():
             p.requires_grad_(False)
 
+    def _load_bge_vl(self) -> None:
+        """Load BAAI/BGE-VL-{base,large} (CLIP architecture trained on MegaPairs)."""
+        import torch
+        from transformers import CLIPModel, CLIPProcessor
+
+        proc_id = self.hf_id
+        # Allow loading fine-tuned local checkpoint dir that reuses base processor
+        processor = CLIPProcessor.from_pretrained(proc_id, revision=self.revision)
+        model = CLIPModel.from_pretrained(self.hf_id, revision=self.revision)
+        self.preprocess = processor.image_processor
+        self.tokenizer = processor.tokenizer
+        self.runtime_preprocess_fingerprint = _processor_fingerprint(self.preprocess)
+        self.model = model.to(self.device, dtype=getattr(torch, self.dtype)).eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+
     def _load_hf_clip(self) -> None:
         import torch
         try:
@@ -485,6 +503,15 @@ class TextEncoder:
         return Encoded(vecs=vecs.cpu().numpy().astype(np.float32),
                        n_tokens=counts, warnings=warnings)
 
+    def encode_raw(self, texts: str | list[str]) -> np.ndarray:
+        """Return un-normalised float32 text projection vectors [B, D]."""
+        if isinstance(texts, str):
+            texts = [texts]
+        if self.model is None:
+            self.load()
+        feats = self._forward(texts).float()
+        return feats.cpu().numpy().astype(np.float32)
+
     def encode_one(self, text: str) -> Encoded:
         enc = self.encode([text])
         return enc
@@ -528,13 +555,20 @@ class TextEncoder:
                 pixels = self.preprocess(images=images, return_tensors="pt")["pixel_values"]
                 pixels = pixels.to(self.device, dtype=getattr(torch, self.dtype))
                 out = self.model.encode_images(pixels, normalize=False)
+            elif self.loader == "bge_vl":
+                pixels = self.preprocess(images=images, return_tensors="pt")["pixel_values"]
+                pixels = pixels.to(self.device, dtype=getattr(torch, self.dtype))
+                out = self.model.get_image_features(pixel_values=pixels)
             else:
                 raise RuntimeError(f"loader {self.loader!r} has no verified image-query path")
         feats = _unwrap(out, feature_kind="image")
         vecs = feats.float()
+        norms = vecs.norm(dim=-1, keepdim=True).clamp_min(1e-12)
         if self.normalized:
-            vecs = vecs / vecs.norm(dim=-1, keepdim=True).clamp_min(1e-12)
-        return Encoded(vecs=vecs.cpu().numpy().astype(np.float32), warnings=list(self.warnings))
+            vecs = vecs / norms
+        enc = Encoded(vecs=vecs.cpu().numpy().astype(np.float32), warnings=list(self.warnings))
+        enc.raw_norms = norms.squeeze(-1).cpu().numpy().astype(np.float32)  # type: ignore[attr-defined]
+        return enc
 
     def encode_image_one(self, image) -> Encoded:
         return self.encode_image(image)
@@ -598,6 +632,12 @@ class TextEncoder:
                 pixels = pixels.to(
                     self.device, dtype=getattr(torch, self.dtype))
                 out = self.model.encode_images(pixels, normalize=False)
+            elif self.loader == "bge_vl":
+                pixels = self.preprocess(
+                    images=image, return_tensors="pt")["pixel_values"]
+                pixels = pixels.to(
+                    self.device, dtype=getattr(torch, self.dtype))
+                out = self.model.get_image_features(pixel_values=pixels)
             else:
                 raise RuntimeError(
                     f"loader {self.loader!r} has no verified image-query path")
