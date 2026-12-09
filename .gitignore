@@ -19,3 +19,6 @@ artifacts/
 
 # Local config overrides
 configs/local.yaml
+
+# Visual Studio 
+.vs/
