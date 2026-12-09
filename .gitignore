@@ -9,6 +9,7 @@ build/
 
 # Data, artifacts & model caches
 data/
+outputs/
 artifacts/
 .cache/
 *.npy
@@ -19,3 +20,6 @@ artifacts/
 
 # Local config overrides
 configs/local.yaml
+
+# Visual Studio 
+.vs/
