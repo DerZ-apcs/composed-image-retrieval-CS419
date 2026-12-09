@@ -18,8 +18,11 @@ def average_precision_at_k(
         return 0.0
     hits = 0
     precisions_sum = 0.0
+    seen: set[str] = set()
     for idx, img_id in enumerate(ranked_ids[:k], start=1):
-        if img_id in relevant_ids:
+        # Repeated images only earn credit at their first occurrence (CS419 rule).
+        if img_id in relevant_ids and img_id not in seen:
+            seen.add(img_id)
             hits += 1
             precisions_sum += hits / idx
     denom = min(len(relevant_ids), k)
@@ -62,3 +65,22 @@ def evaluate_predictions(
         results[f"mAP@{k}"] = sum(ap_scores) / n
         results[f"Recall@{k}"] = sum(rec_scores) / n
     return results
+
+
+# CS419 overall score: per-cutoff weights for K = 1, 5, 10, 25, 50.
+OVERALL_WEIGHTS: dict[int, float] = {1: 0.30, 5: 0.20, 10: 0.20, 25: 0.15, 50: 0.15}
+
+
+def overall_score(
+    metrics: Mapping[str, float],
+    weights: Mapping[int, float] = OVERALL_WEIGHTS,
+) -> dict[str, float]:
+    """Weighted mAP ``A``, weighted Recall ``R`` and their harmonic mean 2AR/(A+R).
+
+    ``metrics`` is the output of :func:`evaluate_predictions` (must contain
+    ``mAP@K`` and ``Recall@K`` for every K in ``weights``).
+    """
+    a = sum(w * metrics[f"mAP@{k}"] for k, w in weights.items())
+    r = sum(w * metrics[f"Recall@{k}"] for k, w in weights.items())
+    score = 0.0 if a <= 0 or r <= 0 else 2 * a * r / (a + r)
+    return {"weighted_mAP": a, "weighted_Recall": r, "overall": score}

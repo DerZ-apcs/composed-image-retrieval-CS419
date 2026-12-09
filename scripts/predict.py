@@ -22,7 +22,8 @@ def main() -> None:
     parser.add_argument("--split", default="test1", help="CIRR split (e.g. test1)")
     parser.add_argument("--queries-file", default=None, help="Optional PinPoint queries path")
     parser.add_argument("--index-dir", default=None)
-    parser.add_argument("--output", default="artifacts/submission.json")
+    parser.add_argument("--output", default="artifacts/submission.zip",
+                        help=".zip (Codabench upload), .csv, .json or .jsonl")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -40,7 +41,9 @@ def main() -> None:
     top_k = int(cfg.get("retrieval", {}).get("top_k", 50))
 
     predictions, avg_ms = pipeline.retrieve_batch(queries, catalog=catalog, top_k=top_k)
-    out = export_submission(predictions, args.output, top_k=top_k)
+    out = export_submission(
+        predictions, args.output, top_k=top_k, query_order=[q.query_id for q in queries]
+    )
     print(f"Exported {len(predictions)} queries -> {out} (avg {avg_ms:.2f} ms/query)")
 
 

@@ -7,7 +7,7 @@ data:
   index_dir: ./artifacts/index
 
 encoder:
-  hf_id: google/siglip2-large-patch16-256
+  hf_id: timm/ViT-L-16-SigLIP2-256   # open_clip format (loaded as hf-hub:timm/...)
   loader: openclip          # openclip | hf_clip | mexma_siglip2 | siglip2_naflex | fgclip2
   dim: 1024
   context_length: 64
@@ -17,7 +17,7 @@ encoder:
 
 fusion:
   method: slerp             # slerp | weighted_sum | combiner
-  alpha: 0.5                # weight for reference image vs modification text
+  alpha: 0.1                # weight of reference image (1-alpha = text); tuned on CIRR val, see artifacts/sweeps
   combiner_checkpoint: null # e.g. artifacts/combiner/best.pt when method == combiner
 
 retrieval:

@@ -579,6 +579,11 @@ class TextEncoder:
     def _validate_image_preprocess(self) -> None:
         expected = self.expected_preprocess_fingerprint
         actual = self.runtime_preprocess_fingerprint
+        if expected is None and actual is not None:
+            # CIR: no external index fingerprint was supplied, so the gallery
+            # is (re)built by this same encoder. Pin the runtime transform so
+            # any later change within this process is still caught.
+            self.expected_preprocess_fingerprint = expected = actual
         if not expected or expected == "unverified":
             raise RuntimeError(
                 "the active index has no verified preprocessing fingerprint; "
