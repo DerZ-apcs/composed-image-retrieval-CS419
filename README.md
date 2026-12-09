@@ -90,6 +90,19 @@ Sau khi train xong, cập nhật `fusion.method: combiner` và `fusion.combiner_
 
 ---
 
+## 3.5. Reproduce kết quả Codabench 0.679 (Phase 1 Ensemble)
+
+Cấu hình hiện tại (`configs/ensemble.yaml`, **1.77B params <= 4B**, chạy được trên **GPU 4GB VRAM** như RTX 2050) đạt **`overall_score = 0.6790`** (`Recall@1 = 0.5090`, `Recall@10 = 0.8943`, `Recall@50 = 0.9778`) trên Codabench Public Test.
+
+1. Đặt 2 thư mục tải từ Codabench vào gốc repo: `public-inputs/` và `train-data/` (cả hai đã được `.gitignore`).
+2. Chạy một lệnh để train + build index + xuất `submission_phase1_ensemble.zip` (~1.5 giờ trên RTX 2050 4GB):
+   ```bash
+   bash scripts/reproduce_phase1.sh
+   ```
+   *(Hoặc nếu đã tải sẵn weights `best_hn.pt` và `bge_vl_finetuned/` từ HuggingFace Hub về `artifacts/`, chỉ cần chạy thẳng `scripts/predict_codabench.py --config configs/ensemble.yaml --phase-dir public-inputs --train-phase-dir train-data --output-dir artifacts/codabench --zip-name submission_phase1_ensemble.zip`).*
+
+---
+
 ## 4. Cấu trúc Repo
 
 ```text
