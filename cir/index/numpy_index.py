@@ -1,4 +1,4 @@
-"""Exact vector search over image corpus embeddings (adapted from MARVIS)."""
+"""Exact vector search over image corpus embeddings with optional hubness normalization."""
 
 from __future__ import annotations
 
@@ -22,19 +22,20 @@ class VectorIndex(Protocol):
         k: int,
         mask: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """q: [D] L2-normalised float32. mask: boolean [n_rows] or None.
-
-        Returns (row_ids [k'], scores [k']) sorted by score descending, where
-        k' = min(k, number of rows allowed by the mask). Ties break towards the
-        lower row id so repeated runs give deterministic output.
-        """
         ...
 
 
 class NumpyIndex:
-    """Exact cosine search over one float32 matrix in RAM."""
+    """Exact cosine search over one float32 matrix in RAM (with optional raw norms & hubness prior)."""
 
-    def __init__(self, mat: np.ndarray, image_ids: Sequence[str]):
+    def __init__(
+        self,
+        mat: np.ndarray,
+        image_ids: Sequence[str],
+        raw_norms: np.ndarray | None = None,
+        hubness_prior: np.ndarray | None = None,
+        hubness_weight: float = 0.0,
+    ):
         if mat.ndim != 2:
             raise ValueError(f"expected a 2-D matrix, got shape {mat.shape}")
         if len(image_ids) != mat.shape[0]:
@@ -45,24 +46,68 @@ class NumpyIndex:
         self.image_ids = list(image_ids)
         self.id_to_row = {img_id: idx for idx, img_id in enumerate(self.image_ids)}
         self.n_rows, self.dim = self.mat.shape
+        self.raw_norms = (
+            np.asarray(raw_norms, dtype=np.float32) if raw_norms is not None else None
+        )
+        self.hubness_prior = (
+            np.asarray(hubness_prior, dtype=np.float32)
+            if hubness_prior is not None
+            else None
+        )
+        self.hubness_weight = float(hubness_weight)
+
+    def get_raw_vector(self, row: int) -> np.ndarray:
+        """Return un-normalised vector if raw_norms was stored, else unit vector."""
+        vec = self.mat[row]
+        if self.raw_norms is not None:
+            return vec * float(self.raw_norms[row])
+        return vec
 
     def save(self, index_dir: str | Path) -> Path:
-        """Persist embeddings and image IDs for offline-to-online separation."""
+        """Persist embeddings, image IDs, and optional raw_norms / hubness_prior."""
         out = Path(index_dir)
         out.mkdir(parents=True, exist_ok=True)
         np.save(out / "embeddings.npy", self.mat)
         (out / "image_ids.json").write_text(
             json.dumps(self.image_ids), encoding="utf-8"
         )
+        if self.raw_norms is not None:
+            np.save(out / "raw_norms.npy", self.raw_norms)
+        if self.hubness_prior is not None:
+            np.save(out / "hubness_prior.npy", self.hubness_prior)
         return out
 
     @classmethod
-    def load(cls, index_dir: str | Path) -> "NumpyIndex":
+    def load(cls, index_dir: str | Path, hubness_weight: float = 0.0) -> "NumpyIndex":
         """Load a persisted index directory."""
         src = Path(index_dir)
         mat = np.load(src / "embeddings.npy")
         image_ids = json.loads((src / "image_ids.json").read_text(encoding="utf-8"))
-        return cls(mat=mat, image_ids=image_ids)
+        raw_norms = (
+            np.load(src / "raw_norms.npy") if (src / "raw_norms.npy").exists() else None
+        )
+        hubness_prior = (
+            np.load(src / "hubness_prior.npy")
+            if (src / "hubness_prior.npy").exists()
+            else None
+        )
+        return cls(
+            mat=mat,
+            image_ids=image_ids,
+            raw_norms=raw_norms,
+            hubness_prior=hubness_prior,
+            hubness_weight=hubness_weight,
+        )
+
+    def score_all(self, q: np.ndarray) -> np.ndarray:
+        """Compute cosine (optionally hubness-adjusted) scores against all rows."""
+        q_arr = np.asarray(q, dtype=self.mat.dtype).reshape(-1)
+        if q_arr.shape[0] != self.dim:
+            raise ValueError(f"query is {q_arr.shape[0]}-d, index is {self.dim}-d")
+        scores = (self.mat @ q_arr).astype(np.float32, copy=False)
+        if self.hubness_prior is not None and self.hubness_weight != 0.0:
+            scores = scores - self.hubness_weight * self.hubness_prior
+        return scores
 
     def search(
         self,
@@ -70,11 +115,7 @@ class NumpyIndex:
         k: int,
         mask: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        q = np.asarray(q, dtype=self.mat.dtype).reshape(-1)
-        if q.shape[0] != self.dim:
-            raise ValueError(f"query is {q.shape[0]}-d, index is {self.dim}-d")
-
-        scores = (self.mat @ q).astype(np.float32, copy=False)
+        scores = self.score_all(q)
 
         n_allowed = self.n_rows
         if mask is not None:
