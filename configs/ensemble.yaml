@@ -1,0 +1,28 @@
+# Multi-Backbone Ensemble configuration (BGE-VL raw_sum + BGE-VL Fine-tuned + SigLIP2 Hard-Neg Combiner + QB-Norm)
+# Total parameters: ~0.43B + ~0.43B + ~0.91B = ~1.77B (well under 4B CS419 limit)
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+
+ensemble:
+  - config: configs/bge_vl.yaml
+    index_dir: artifacts/bge_vl_val_index
+    weight: 1.0
+    hubness_weight: 0.45
+  - config: configs/bge_vl_ft.yaml
+    index_dir: artifacts/bge_vl_ft_val_index
+    weight: 0.75
+    hubness_weight: 0.45
+  - config: configs/combiner_hn.yaml
+    index_dir: artifacts/cirr_cache/val/index
+    weight: 0.55
+    hubness_weight: 0.35
+
+retrieval:
+  top_k: 50
+  rerank_candidate_k: 25
+  rerank_weight: 0.45
+
+rerank:
+  enabled: false

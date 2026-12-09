@@ -8,7 +8,13 @@ from .profiler import (
     check_parameter_budget,
     count_parameters,
 )
-from .submission import MAX_SUBMISSION_K, export_submission, normalize_ranked_ids
+from .submission import (
+    MAX_SUBMISSION_K,
+    export_codabench_submission,
+    export_submission,
+    normalize_ranked_ids,
+    validate_codabench_zip,
+)
 
 __all__ = [
     "DEFAULT_KS",
@@ -20,7 +26,9 @@ __all__ = [
     "check_parameter_budget",
     "count_parameters",
     "evaluate_predictions",
+    "export_codabench_submission",
     "export_submission",
     "normalize_ranked_ids",
     "recall_at_k",
+    "validate_codabench_zip",
 ]

@@ -1,0 +1,28 @@
+# Fine-tuned BAAI/BGE-VL-large (Text-Tower + Projections + img_set Hard Negatives + QB-Norm)
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/bge_vl_ft_val_index
+
+encoder:
+  hf_id: ./artifacts/bge_vl_finetuned
+  loader: bge_vl
+  dim: 768
+  context_length: 77
+  device: auto
+  dtype: auto
+  normalized: true
+
+fusion:
+  method: raw_sum
+  alpha: 0.5
+  combiner_checkpoint: null
+
+retrieval:
+  top_k: 50
+  hubness_weight: 0.35
+  rerank_candidate_k: 50
+
+rerank:
+  enabled: false

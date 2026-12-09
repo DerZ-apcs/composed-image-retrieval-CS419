@@ -1,0 +1,33 @@
+# Trained Combiner configuration for Composed Image Retrieval (CS419)
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/cirr_val_index
+
+encoder:
+  hf_id: timm/ViT-L-16-SigLIP2-256
+  loader: openclip
+  dim: 1024
+  context_length: 64
+  device: auto
+  dtype: auto
+  normalized: true
+
+fusion:
+  method: combiner
+  alpha: 0.5
+  combiner_checkpoint: artifacts/combiner/best.pt
+
+retrieval:
+  top_k: 50
+  rerank_candidate_k: 100
+
+rerank:
+  enabled: false
+  backend: transformers
+  model: Salesforce/blip2-itm-vit-g-coco
+  mode: itm
+  device: auto
+  dtype: auto
+  batch_size: 1

@@ -1,0 +1,28 @@
+# Hard-Negative Trained Combiner + QB-Norm configuration (SigLIP2-L)
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/cirr_cache/val/index
+
+encoder:
+  hf_id: timm/ViT-L-16-SigLIP2-256
+  loader: openclip
+  dim: 1024
+  context_length: 64
+  device: auto
+  dtype: auto
+  normalized: true
+
+fusion:
+  method: combiner
+  alpha: 0.5
+  combiner_checkpoint: artifacts/combiner/best_hn.pt
+
+retrieval:
+  top_k: 50
+  hubness_weight: 0.35
+  rerank_candidate_k: 50
+
+rerank:
+  enabled: false
