@@ -38,6 +38,7 @@ def main() -> None:
     t0 = perf_counter()
     kept_ids: list[str] = []
     vec_chunks: list[np.ndarray] = []
+    norm_chunks: list[np.ndarray] = []
     skipped = 0
     total = len(image_ids)
 
@@ -49,6 +50,8 @@ def main() -> None:
             return
         enc = encoder.encode_images(batch_imgs)
         vec_chunks.append(enc.vecs)
+        if hasattr(enc, "raw_norms"):
+            norm_chunks.append(enc.raw_norms)
         kept_ids.extend(batch_ids)
         for im in batch_imgs:
             im.close()
@@ -71,7 +74,8 @@ def main() -> None:
 
     _flush()
     mat = np.concatenate(vec_chunks, axis=0) if vec_chunks else np.empty((0, encoder.dim), dtype=np.float32)
-    index = NumpyIndex(mat=mat, image_ids=kept_ids)
+    raw_norms = np.concatenate(norm_chunks, axis=0) if norm_chunks else None
+    index = NumpyIndex(mat=mat, image_ids=kept_ids, raw_norms=raw_norms)
     out_dir = Path(args.output or cfg["data"]["index_dir"])
     index.save(out_dir)
     elapsed = perf_counter() - t0

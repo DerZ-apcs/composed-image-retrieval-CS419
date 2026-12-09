@@ -1,4 +1,4 @@
-"""Generate Codabench submission file for CIRR test1 or PinPoint."""
+"""Generate Codabench submission file for CIRR test1 or PinPoint (single or ensemble)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,11 @@ def main() -> None:
             cfg["data"]["pinpoint_root"], queries_file=args.queries_file
         )
 
-    index = NumpyIndex.load(args.index_dir or cfg["data"]["index_dir"])
+    index = None
+    if "ensemble" not in cfg:
+        hub_w = float(cfg.get("retrieval", {}).get("hubness_weight", 0.0))
+        index = NumpyIndex.load(args.index_dir or cfg["data"]["index_dir"], hubness_weight=hub_w)
+
     pipeline = build_pipeline_from_config(cfg, index, load_models=True)
     top_k = int(cfg.get("retrieval", {}).get("top_k", 50))
 

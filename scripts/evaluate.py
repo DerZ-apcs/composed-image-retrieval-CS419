@@ -1,4 +1,4 @@
-"""Evaluate CIR pipeline on CIRR (mAP@K, Recall@K) and profile system resources."""
+"""Evaluate CIR pipeline (single or ensemble) on CIRR and profile system resources."""
 
 from __future__ import annotations
 
@@ -15,24 +15,27 @@ def main() -> None:
     parser.add_argument("--config", default="configs/baseline.yaml")
     parser.add_argument("--split", default="val")
     parser.add_argument("--index-dir", default=None)
+    parser.add_argument("--hubness-weight", type=float, default=None)
     parser.add_argument("--profile-out", default=None, help="Optional JSON path for profiler report")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    if args.hubness_weight is not None:
+        cfg.setdefault("retrieval", {})["hubness_weight"] = args.hubness_weight
+
     cirr_root = cfg["data"]["cirr_root"]
     catalog = load_cirr_corpus(cirr_root, split=args.split)
     queries = load_cirr_queries(cirr_root, split=args.split)
-    index = NumpyIndex.load(args.index_dir or cfg["data"]["index_dir"])
+
+    index = None
+    if "ensemble" not in cfg:
+        hub_w = float(cfg.get("retrieval", {}).get("hubness_weight", 0.0))
+        index = NumpyIndex.load(args.index_dir or cfg["data"]["index_dir"], hubness_weight=hub_w)
 
     pipeline = build_pipeline_from_config(cfg, index, load_models=True)
     top_k = int(cfg.get("retrieval", {}).get("top_k", 50))
 
-    models = {
-        "encoder": pipeline.encoder,
-        "combiner": pipeline.combiner,
-        "reranker": pipeline.reranker,
-    }
-    with SystemProfiler(models=models) as prof:
+    with SystemProfiler(models=pipeline.get_models_dict()) as prof:
         predictions, avg_ms = pipeline.retrieve_batch(queries, catalog=catalog, top_k=top_k)
 
     report = prof.build_report(num_queries=len(queries), enforce_budget=True)
