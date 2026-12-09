@@ -58,6 +58,17 @@ def create_reranker(cfg: dict[str, Any]) -> ImageTextReranker:
             batch_size=batch_size,
             mode=mode,
         )
+    elif backend == "qwen2vl":
+        from .qwen2vl_reranker import Qwen2VLCIRReranker
+
+        return Qwen2VLCIRReranker(
+            model_name=sub.get("model", cfg.get("rerank_model", "Qwen/Qwen2-VL-2B-Instruct")),
+            device=device,
+            dtype=dtype,
+            batch_size=batch_size,
+            min_image_tokens=int(sub.get("min_image_tokens", 64)),
+            max_image_tokens=int(sub.get("max_image_tokens", 256)),
+        )
     elif backend == "lavis":
         raise NotImplementedError(
             "rerank_backend: lavis is not implemented in this repo "

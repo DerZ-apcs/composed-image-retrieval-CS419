@@ -1,0 +1,37 @@
+# Phase 2 SOTA Early-Fusion MLLM configuration: GME-Qwen2-VL-2B (2.2B params, Apache-2.0)
+# Total parameters (Stage 1: 2.2B) <= 4B CS419 budget.
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/gme_qwen2vl_val_index
+
+encoder:
+  hf_id: Alibaba-NLP/gme-Qwen2-VL-2B-Instruct
+  loader: gme_qwen2vl
+  dim: 1536
+  context_length: 1024
+  min_image_tokens: 128
+  max_image_tokens: 512
+  device: auto
+  dtype: float16
+  lora_checkpoint: null     # Set to artifacts/gme_qwen2vl_lora after running finetune_gme_lora.py
+
+fusion:
+  method: early_mllm        # Handled natively by GMEQwen2VLEncoder.encode_composed
+
+retrieval:
+  top_k: 50
+  hubness_weight: 0.35      # QB-Norm / CSLS hubness suppression weight
+  rerank_candidate_k: 25
+  rerank_weight: 0.45
+
+rerank:
+  enabled: false            # Set true to activate Stage-2 Triplet VLM Cross-Attention Reranker
+  backend: qwen2vl
+  model: Qwen/Qwen2-VL-2B-Instruct
+  device: auto
+  dtype: float16
+  batch_size: 2
+  min_image_tokens: 64
+  max_image_tokens: 256
