@@ -9,6 +9,8 @@ build/
 
 # Data, artifacts & model caches
 /data/
+/public-inputs/
+/train-data/
 /artifacts/
 .cache/
 *.npy
@@ -17,5 +19,6 @@ build/
 *.pth
 *.safetensors
 
-# Local config overrides
+# Local config overrides & archives
 configs/local.yaml
+*.zip
