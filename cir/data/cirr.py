@@ -36,12 +36,15 @@ def load_cirr_queries(cirr_root: str | Path, split: str = "val") -> list[CIRQuer
         target_ids: list[str] = []
         if "target_hard" in item and item["target_hard"]:
             target_ids = [str(item["target_hard"])]
+        img_set = item.get("img_set") or {}
+        members = [str(m) for m in img_set.get("members", []) if m]
         queries.append(
             CIRQuery(
                 query_id=str(item["pairid"]),
                 reference_ids=[str(item["reference"])],
                 modification_text=str(item["caption"]),
                 target_ids=target_ids,
+                group_ids=members,
             )
         )
     return queries

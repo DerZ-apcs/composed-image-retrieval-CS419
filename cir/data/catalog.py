@@ -15,6 +15,7 @@ class CIRQuery:
     reference_ids: list[str]
     modification_text: str
     target_ids: list[str] = field(default_factory=list)
+    group_ids: list[str] = field(default_factory=list)
 
 
 class ImageCatalog:
