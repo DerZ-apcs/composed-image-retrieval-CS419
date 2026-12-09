@@ -74,14 +74,50 @@ class Combiner(nn.Module):
         img_feat: torch.Tensor,
         text_feat: torch.Tensor,
         target_feat: torch.Tensor,
+        hard_neg_feats: torch.Tensor | None = None,
+        hard_neg_mask: torch.Tensor | None = None,
+        hard_neg_margin: float = 0.05,
+        symmetric_weight: float = 0.2,
     ) -> torch.Tensor:
-        """In-batch InfoNCE loss against L2-normalised target image embeddings."""
+        """In-batch InfoNCE loss with optional explicit img_set hard negatives & margin.
+
+        Parameters
+        ----------
+        hard_neg_feats:
+            Optional [B, M, D] explicit hard negative image embeddings (e.g. from
+            CIRR ``img_set["members"]`` excluding reference & target).
+        hard_neg_mask:
+            Boolean tensor [B, M] indicating valid hard negative slots.
+        hard_neg_margin:
+            Additive cosine margin applied to each query's own hard negatives.
+        symmetric_weight:
+            Weight for reverse target-to-query contrastive loss within the batch.
+        """
         composed = self.forward(img_feat, text_feat)
         target_n = F.normalize(target_feat, dim=-1)
         scale = self.logit_scale.exp().clamp(max=100.0)
-        logits = scale * (composed @ target_n.t())
-        labels = torch.arange(logits.size(0), device=logits.device)
-        return F.cross_entropy(logits, labels)
+
+        batch_logits = scale * (composed @ target_n.t())  # [B, B]
+        labels = torch.arange(batch_logits.size(0), device=batch_logits.device)
+
+        if hard_neg_feats is not None and hard_neg_feats.numel() > 0:
+            hn_n = F.normalize(hard_neg_feats, dim=-1)  # [B, M, D]
+            # Per-query hard-negative similarity: [B, M]
+            hn_sim = torch.einsum("bd,bmd->bm", composed, hn_n)
+            if hard_neg_margin != 0.0:
+                hn_sim = hn_sim + float(hard_neg_margin)
+            hn_logits = scale * hn_sim
+            if hard_neg_mask is not None:
+                hn_logits = hn_logits.masked_fill(~hard_neg_mask, -1e4)
+            full_logits = torch.cat([batch_logits, hn_logits], dim=1)  # [B, B + M]
+            loss_q2t = F.cross_entropy(full_logits, labels)
+        else:
+            loss_q2t = F.cross_entropy(batch_logits, labels)
+
+        if symmetric_weight > 0.0:
+            loss_t2q = F.cross_entropy(batch_logits.t(), labels)
+            return (1.0 - symmetric_weight) * loss_q2t + symmetric_weight * loss_t2q
+        return loss_q2t
 
     @torch.no_grad()
     def combine_numpy(
