@@ -1,1 +1,108 @@
-# composed-image-retrieval-CS419
+# Composed Image Retrieval — CS419 (Fall 2026)
+
+Hệ thống **Composed Image Retrieval (CIR)** cho đồ án môn **CS419 - Introduction to Information Retrieval (24APCS)**.
+
+## Quy định & Ràng buộc (CS419)
+- **Open-source & Open-weight**: Chỉ sử dụng mô hình công khai có license hợp lệ; **cấm gọi API dịch vụ AI thương mại**.
+- **Giới hạn tham số**: Tổng số tham số của tất cả neural models trong pipeline cuối cùng **$\le 4\text{B}$** (tự động kiểm tra bởi `cir.eval.profiler`).
+- **Dữ liệu**:
+  - **CIRR**: Dùng cho Train + Dev + Public Test.
+  - **PinPoint**: Chỉ dùng cho Private Test (**tuyệt đối không train/fine-tune trên PinPoint**).
+
+---
+
+## 1. Cài đặt môi trường
+
+Yêu cầu Python $\ge 3.10$ và [`uv`](https://docs.astral.sh/uv/) (hoặc `pip`).
+
+```bash
+# Cài đặt dependencies + pytest
+uv sync --extra dev
+
+# (Tuỳ chọn) Nếu chạy trên GPU NVIDIA, cài bản PyTorch CUDA tương ứng trong .venv
+```
+
+Kiểm tra cài đặt bằng unit tests:
+
+```bash
+.venv/bin/pytest -v
+```
+
+---
+
+## 2. Chuẩn bị dữ liệu
+
+Thư mục `data/` đã được thêm vào `.gitignore`.
+
+### A. CIRR Dataset (`data/cirr/`)
+1. Clone annotations:
+   ```bash
+   mkdir -p data && cd data
+   git clone -b cirr_dataset https://github.com/Cuberick-Orion/CIRR.git cirr
+   cd ..
+   ```
+2. Tải raw images từ NLVR2 (theo hướng dẫn trong repo CIRR) và giải nén vào `data/cirr/` để có cấu trúc:
+   ```text
+   data/cirr/
+   ├── image_splits/   # split.rc2.{train,val,test1}.json
+   ├── captions/       # cap.rc2.{train,val,test1}.json
+   ├── train/
+   ├── dev/
+   └── test1/
+   ```
+
+### B. PinPoint Dataset (`data/pinpoint/`) — *Chỉ dùng inference*
+```bash
+git clone https://github.com/pinterest/pinpoint-dataset.git data/pinpoint
+.venv/bin/python scripts/download_pinpoint_images.py --pinpoint-root data/pinpoint --workers 16
+```
+
+---
+
+## 3. Chạy Pipeline
+
+Cấu hình mặc định nằm tại `configs/baseline.yaml` (có thể copy ra `configs/local.yaml` để override cục bộ).
+
+### 1) Build Offline Vector Index
+```bash
+.venv/bin/python scripts/build_index.py --config configs/baseline.yaml --dataset cirr --split val
+```
+
+### 2) Đánh giá & Đo hiệu năng (mAP@K, Recall@K, RAM/VRAM, Latency)
+```bash
+.venv/bin/python scripts/evaluate.py --config configs/baseline.yaml --split val --profile-out artifacts/profile.json
+```
+
+### 3) Train Combiner trên CIRR
+```bash
+.venv/bin/python scripts/train_combiner.py --config configs/baseline.yaml --epochs 30 --output artifacts/combiner/best.pt
+```
+Sau khi train xong, cập nhật `fusion.method: combiner` và `fusion.combiner_checkpoint: artifacts/combiner/best.pt` trong config để đánh giá hoặc dự đoán.
+
+### 4) Xuất file Submission cho Codabench ($1 \le K \le 50$)
+```bash
+# CIRR public test1
+.venv/bin/python scripts/predict.py --config configs/baseline.yaml --dataset cirr --split test1 --output artifacts/submission_cirr.json
+
+# PinPoint private test
+.venv/bin/python scripts/predict.py --config configs/baseline.yaml --dataset pinpoint --output artifacts/submission_pinpoint.json
+```
+
+---
+
+## 4. Cấu trúc Repo
+
+```text
+├── configs/baseline.yaml             # Cấu hình encoder, fusion, retrieval, rerank
+├── cir/
+│   ├── data/                         # CIRQuery, ImageCatalog, CIRR & PinPoint loaders
+│   ├── encoders/                     # Multimodal encoders (OpenCLIP, SigLIP2, FG-CLIP2, MexMA)
+│   ├── fusion/                       # Explicit fusion (SLERP, weighted_sum), Combiner, RRF
+│   ├── index/                        # NumpyIndex (exact cosine search + persistence)
+│   ├── rerank/                       # Stage-2 rerankers (BLIP-2 ITC/ITM)
+│   ├── eval/                         # mAP@K, Recall@K, SystemProfiler (<= 4B check), Codabench export
+│   └── pipeline.py                   # End-to-end CIRPipeline
+├── scripts/                          # CLI: download_pinpoint_images, build_index, train_combiner, evaluate, predict
+├── tests/                            # Unit tests (test_skeleton, test_step2, test_step3)
+└── app/                              # (Sắp triển khai) Demo Web App cho phần Bonus
+```

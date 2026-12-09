@@ -12,6 +12,8 @@ dependencies = [
   "timm>=1.0.15",
   "transformers>=4.53",
   "huggingface-hub>=1.5,<2.0",
+  "pandas>=2.0",
+  "pyarrow>=15.0",
 ]
 
 [project.optional-dependencies]

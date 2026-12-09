@@ -18,6 +18,7 @@ encoder:
 fusion:
   method: slerp             # slerp | weighted_sum | combiner
   alpha: 0.5                # weight for reference image vs modification text
+  combiner_checkpoint: null # e.g. artifacts/combiner/best.pt when method == combiner
 
 retrieval:
   top_k: 50                 # 1 <= K <= 50 per CS419 specification

@@ -12,7 +12,7 @@ from cir.data import (
 )
 from cir.eval import export_submission
 from cir.index import NumpyIndex
-from cir.pipeline import CIRPipeline, build_encoder_from_config, load_config
+from cir.pipeline import build_pipeline_from_config, load_config
 
 
 def main() -> None:
@@ -36,15 +36,8 @@ def main() -> None:
         )
 
     index = NumpyIndex.load(args.index_dir or cfg["data"]["index_dir"])
-    encoder = build_encoder_from_config(cfg).load()
-    fusion_cfg = cfg.get("fusion", {})
+    pipeline = build_pipeline_from_config(cfg, index, load_models=True)
     top_k = int(cfg.get("retrieval", {}).get("top_k", 50))
-    pipeline = CIRPipeline(
-        encoder=encoder,
-        index=index,
-        fusion_method=fusion_cfg.get("method", "slerp"),
-        alpha=float(fusion_cfg.get("alpha", 0.5)),
-    )
 
     predictions, avg_ms = pipeline.retrieve_batch(queries, catalog=catalog, top_k=top_k)
     out = export_submission(predictions, args.output, top_k=top_k)
