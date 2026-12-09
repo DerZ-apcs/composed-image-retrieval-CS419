@@ -7,7 +7,7 @@ data:
   index_dir: ./artifacts/index
 
 encoder:
-  hf_id: google/siglip2-large-patch16-256
+  hf_id: timm/ViT-L-16-SigLIP2-256
   loader: openclip          # openclip | hf_clip | mexma_siglip2 | siglip2_naflex | fgclip2
   dim: 1024
   context_length: 64

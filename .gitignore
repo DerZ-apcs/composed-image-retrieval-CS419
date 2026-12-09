@@ -8,8 +8,8 @@ dist/
 build/
 
 # Data, artifacts & model caches
-data/
-artifacts/
+/data/
+/artifacts/
 .cache/
 *.npy
 *.npz

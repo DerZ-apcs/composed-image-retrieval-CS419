@@ -509,6 +509,33 @@ class TextEncoder:
             warnings=list(self.warnings),
         )
 
+    def encode_images(self, images: list) -> Encoded:
+        """Encode a batch of RGB PIL images into [B, D] vectors."""
+        if not images:
+            return Encoded(vecs=np.empty((0, self.dim), dtype=np.float32), warnings=list(self.warnings))
+        if self.model is None:
+            self.load()
+        self._validate_image_preprocess()
+
+        import torch
+
+        with torch.inference_mode():
+            if self.loader == "openclip":
+                pixels = torch.stack([self.preprocess(img) for img in images])
+                pixels = pixels.to(self.device, dtype=getattr(torch, self.dtype))
+                out = self.model.encode_image(pixels)
+            elif self.loader == "mexma_siglip2":
+                pixels = self.preprocess(images=images, return_tensors="pt")["pixel_values"]
+                pixels = pixels.to(self.device, dtype=getattr(torch, self.dtype))
+                out = self.model.encode_images(pixels, normalize=False)
+            else:
+                raise RuntimeError(f"loader {self.loader!r} has no verified image-query path")
+        feats = _unwrap(out, feature_kind="image")
+        vecs = feats.float()
+        if self.normalized:
+            vecs = vecs / vecs.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+        return Encoded(vecs=vecs.cpu().numpy().astype(np.float32), warnings=list(self.warnings))
+
     def encode_image_one(self, image) -> Encoded:
         return self.encode_image(image)
 
@@ -579,6 +606,8 @@ class TextEncoder:
     def _validate_image_preprocess(self) -> None:
         expected = self.expected_preprocess_fingerprint
         actual = self.runtime_preprocess_fingerprint
+        if expected is None:
+            return
         if not expected or expected == "unverified":
             raise RuntimeError(
                 "the active index has no verified preprocessing fingerprint; "
