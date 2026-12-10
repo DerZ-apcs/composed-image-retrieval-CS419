@@ -424,20 +424,24 @@ def main(argv: list[str] | None = None) -> None:
                     f"vram={peak_mb:.0f}MB ({dt:.1f}s)",
                     flush=True,
                 )
-                with log_file.open("a", encoding="utf-8") as f:
-                    f.write(
-                        json.dumps(
-                            {
-                                "epoch": epoch,
-                                "step": step,
-                                "global_step": global_step,
-                                "loss": round(avg_loss, 6),
-                                "lr": lr_now,
-                                "peak_vram_mb": round(peak_mb, 1),
-                            }
+                try:
+                    out_dir.mkdir(parents=True, exist_ok=True)
+                    with log_file.open("a", encoding="utf-8") as f:
+                        f.write(
+                            json.dumps(
+                                {
+                                    "epoch": epoch,
+                                    "step": step,
+                                    "global_step": global_step,
+                                    "loss": round(avg_loss, 6),
+                                    "lr": lr_now,
+                                    "peak_vram_mb": round(peak_mb, 1),
+                                }
+                            )
+                            + "\n"
                         )
-                        + "\n"
-                    )
+                except OSError as exc:
+                    print(f"[warn] could not append to {log_file}: {exc}", flush=True)
 
             if args.save_steps > 0 and global_step % args.save_steps == 0 and not is_last_step:
                 ckpt_dir = out_dir / f"checkpoint_{global_step}"
