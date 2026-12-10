@@ -1,0 +1,51 @@
+# P4 (Thanh): SigLIP2-SO400M (frozen) + hard-negative Combiner.
+# Parameters: SigLIP2-SO400M-16-384 ~1.14B (vision 0.43B + Gemma-vocab text 0.71B) + Combiner ~0.04B.
+# Final budget: GME merged 2.21B + BGE-VL 0.43B + this ~1.18B = ~3.82B (< 4B, check with profile.json).
+
+data:
+  cirr_root: ./data/cirr
+  magicbrush_root: ./data/magicbrush
+  ip2p_root: ./data/ip2p
+  lasco_root: ./data/lasco
+  pinpoint_root: ./data/pinpoint
+
+encoder:
+  hf_id: timm/ViT-SO400M-16-SigLIP2-384
+  loader: openclip
+  dim: 1152
+  context_length: 64
+  device: auto
+  dtype: auto          # float16 on CUDA, float32 on CPU
+  normalized: true
+
+# Triplet datasets (JSON list of {reference, caption, target}); paths relative to root.
+triplet_datasets:
+  magicbrush:
+    root: magicbrush_root
+    ann: train_triplets.json
+    limit: null        # all 8.8K
+  ip2p:
+    root: ip2p_root
+    ann: train_triplets_50k.json
+    limit: 25000       # cap synthetic IP2P to limit domain shift
+  lasco:
+    root: lasco_root
+    ann: train_triplets_50k.json
+    limit: null
+
+combiner:
+  hidden_dim: 2048
+  dropout: 0.5
+
+train:
+  datasets: [cirr_train, magicbrush, ip2p]   # stage 1; stage 2 adds lasco
+  epochs: 30
+  batch_size: 512
+  lr: 1.0e-4
+  weight_decay: 1.0e-2
+  hard_neg_margin: 0.05
+  symmetric_weight: 0.2
+  save_every_steps: 1000
+
+qbnorm:
+  bank_size: 5000      # CIRR train queries composed by the trained Combiner

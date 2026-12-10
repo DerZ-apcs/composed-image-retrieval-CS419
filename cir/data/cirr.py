@@ -48,3 +48,25 @@ def load_cirr_queries(cirr_root: str | Path, split: str = "val") -> list[CIRQuer
             )
         )
     return queries
+
+
+def load_cirr_layout(cirr_root: str | Path, split: str = "val") -> dict:
+    """Query/gallery order plus reference, target and subset column indices for one CIRR split.
+
+    Used by score-level evaluation and submission: gallery = every image of the split
+    (sorted IDs), subset = img_set members minus the reference image(s).
+    """
+    catalog = load_cirr_corpus(cirr_root, split)
+    queries = load_cirr_queries(cirr_root, split)
+    gallery = list(catalog.image_ids)
+    col = {g: i for i, g in enumerate(gallery)}
+    return {
+        "query_ids": [q.query_id for q in queries],
+        "gallery_ids": gallery,
+        "ref_cols": [[col.get(r, -1) for r in q.reference_ids] for q in queries],
+        "target_cols": [col.get(q.target_ids[0], -1) if q.target_ids else -1 for q in queries],
+        "subset_cols": [
+            [col[m] for m in q.group_ids if m in col and m not in q.reference_ids]
+            for q in queries
+        ],
+    }
