@@ -1,0 +1,38 @@
+# Pipeline P2 — GME-Qwen2-VL-2B LoRA on CIRR (28K) + Full LaSCo (50K)
+# Owner: Gia | Branch: exp/p2-gme-lasco
+# IMPORTANT: Keep LoRA hyperparameters identical to P1 (Thinh) for Model Soup merging.
+
+model:
+  base_model: Alibaba-NLP/gme-Qwen2-VL-2B-Instruct
+  min_image_tokens: 64
+  max_image_tokens: 256
+  qlora: false
+
+lora:
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  # target_modules fixed in scripts/finetune_gme_lora.py:
+  # [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  cirr_root: data/cirr
+  extra_triplet_root: data/lasco
+  extra_triplet_ann: lasco_train.json
+  extra_triplet_name: lasco
+  extra_triplet_limit: 50000
+  check_extra_files: true
+  num_workers: 2
+
+train:
+  epochs: 1
+  batch_size: 8
+  grad_accum: 8
+  lr: 2.0e-5
+  temperature: 0.03
+  hard_neg_margin: 0.05
+  save_steps: 1000
+  keep_last_checkpoints: 3
+  log_steps: 50
+  seed: 42
+  output_dir: /content/drive/MyDrive/CIR_Project/checkpoints/p2_gme_lasco
