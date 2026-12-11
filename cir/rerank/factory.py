@@ -67,7 +67,9 @@ def create_reranker(cfg: dict[str, Any]) -> ImageTextReranker:
             dtype=dtype,
             batch_size=batch_size,
             min_image_tokens=int(sub.get("min_image_tokens", 64)),
-            max_image_tokens=int(sub.get("max_image_tokens", 256)),
+            max_image_tokens=int(sub.get("max_image_tokens", 160)),
+            load_in_4bit=bool(sub.get("load_in_4bit", False)),
+            lora_checkpoint=sub.get("lora_checkpoint"),
         )
     elif backend == "lavis":
         raise NotImplementedError(

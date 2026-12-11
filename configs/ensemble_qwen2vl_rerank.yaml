@@ -1,0 +1,33 @@
+# Phase 1 Ensemble (1.35B) + Qwen2-VL-2B Triplet Reranker (2.21B) = 3.56B <= 4.0B
+# Uses 4-bit NF4 quantization for Qwen2-VL-2B so it fits comfortably in 4GB VRAM.
+
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+
+ensemble:
+  - config: configs/bge_vl.yaml
+    index_dir: artifacts/bge_vl_val_index
+    weight: 1.0
+    hubness_weight: 0.45
+  - config: configs/combiner_hn.yaml
+    index_dir: artifacts/cirr_cache/val/index
+    weight: 0.55
+    hubness_weight: 0.35
+
+retrieval:
+  top_k: 50
+  low_vram: true
+  rerank_candidate_k: 15
+  rerank_weight: 0.45
+
+rerank:
+  enabled: true
+  backend: qwen2vl
+  model: Qwen/Qwen2-VL-2B-Instruct
+  device: auto
+  dtype: float16
+  batch_size: 2
+  min_image_tokens: 64
+  max_image_tokens: 192
+  load_in_4bit: true

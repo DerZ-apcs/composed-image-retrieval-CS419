@@ -22,7 +22,9 @@ class Qwen2VLCIRReranker:
         dtype: str = "float16",
         batch_size: int = 2,
         min_image_tokens: int = 64,
-        max_image_tokens: int = 256,
+        max_image_tokens: int = 160,
+        load_in_4bit: bool = False,
+        lora_checkpoint: str | Path | None = None,
         shared_model: Any | None = None,
         shared_processor: Any | None = None,
     ):
@@ -32,6 +34,8 @@ class Qwen2VLCIRReranker:
         self.batch_size = max(1, int(batch_size))
         self.min_image_tokens = int(min_image_tokens)
         self.max_image_tokens = int(max_image_tokens)
+        self.load_in_4bit = bool(load_in_4bit)
+        self.lora_checkpoint = Path(lora_checkpoint) if lora_checkpoint else None
         self._model = shared_model
         self._processor = shared_processor
         self._yes_id: int | None = None
@@ -56,7 +60,7 @@ class Qwen2VLCIRReranker:
     def load(self) -> "Qwen2VLCIRReranker":
         if self._model is None:
             import torch
-            from transformers import AutoProcessor, Qwen2VLForConditionalGeneration
+            from transformers import AutoProcessor, BitsAndBytesConfig, Qwen2VLForConditionalGeneration
 
             min_pixels = self.min_image_tokens * 28 * 28
             max_pixels = self.max_image_tokens * 28 * 28
@@ -66,14 +70,29 @@ class Qwen2VLCIRReranker:
                 max_pixels=max_pixels,
             )
             self._processor.tokenizer.padding_side = "left"
-            self._model = (
-                Qwen2VLForConditionalGeneration.from_pretrained(
-                    self.model_name,
-                    torch_dtype=getattr(torch, self.dtype),
+            q_cfg = None
+            if self.load_in_4bit:
+                q_cfg = BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True,
+                    bnb_4bit_compute_dtype=getattr(torch, self.dtype),
                 )
-                .to(self.device)
-                .eval()
+            model = Qwen2VLForConditionalGeneration.from_pretrained(
+                self.model_name,
+                torch_dtype=getattr(torch, self.dtype),
+                quantization_config=q_cfg,
+                device_map="auto" if self.load_in_4bit else None,
             )
+            if not self.load_in_4bit:
+                model = model.to(self.device)
+            if self.lora_checkpoint is not None:
+                from peft import PeftModel
+
+                model = PeftModel.from_pretrained(model, str(self.lora_checkpoint))
+                if not self.load_in_4bit:
+                    model = model.merge_and_unload()
+            self._model = model.eval()
             for p in self._model.parameters():
                 p.requires_grad_(False)
 
