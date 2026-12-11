@@ -75,6 +75,17 @@ def project_dirs(root: Path) -> dict[str, Path]:
 
 def setup_kaggle(username: str, key: str) -> None:
     """Write ~/.kaggle/kaggle.json (chmod 600) and export the env vars for the kaggle CLI."""
+    key = key.strip()
+    username = username.strip()
+    if key.startswith("KGAT_"):
+        # New-style Kaggle API token: the CLI reads it from KAGGLE_API_TOKEN, not kaggle.json / KAGGLE_KEY.
+        os.environ["KAGGLE_API_TOKEN"] = key
+        os.environ["KAGGLE_USERNAME"] = username
+        os.environ.pop("KAGGLE_KEY", None)
+        legacy = Path.home() / ".kaggle" / "kaggle.json"
+        if legacy.exists():
+            legacy.unlink()
+        return
     os.environ["KAGGLE_USERNAME"] = username
     os.environ["KAGGLE_KEY"] = key
     cfg = Path.home() / ".kaggle" / "kaggle.json"
