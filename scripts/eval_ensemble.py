@@ -9,6 +9,11 @@ Example:
         --step 0.1 --qbnorm-taus 0 10 20 50 --out-dir $OUT/ensemble
 
 group_ids (img_set) are used ONLY to report Recall_subset@K, never to build the submission.
+
+Because the weights are picked on the same dev queries they are scored on, the best grid row is an
+optimistic number. ``--cv-folds K`` (default 2) also reports a cross-validated estimate: queries are
+split into K folds by reference image, weights + tau are picked on K-1 folds and scored on the held-out
+fold, and the held-out ranks are pooled. It does not change best_config.json or the submission.
 """
 
 from __future__ import annotations
@@ -27,9 +32,12 @@ from cir.eval.outputs import MemberOutputs
 from cir.fusion.score_fusion import (
     align_columns,
     align_matrix,
-    cirr_metrics,
+    grouped_folds,
     mask_columns,
+    metrics_from_ranks,
     normalize_member,
+    subset_ranks,
+    target_ranks,
     weighted_sum,
 )
 
@@ -69,6 +77,8 @@ def main() -> None:
     p.add_argument("--step", type=float, default=0.1)
     p.add_argument("--qbnorm-taus", nargs="+", type=float, default=[0.0, 10.0, 20.0, 50.0])
     p.add_argument("--objective", default="Avg", help="Metric to maximise: Avg | R@1 | R@5 | Rsub@1 ...")
+    p.add_argument("--cv-folds", type=int, default=2, help="Cross-validated estimate for the report (0/1 = off)")
+    p.add_argument("--cv-seed", type=int, default=0)
     p.add_argument("--out-dir", required=True)
     args = p.parse_args()
 
@@ -93,25 +103,53 @@ def main() -> None:
 
     ref_cols, tgt_cols, sub_cols = layout["ref_cols"], layout["target_cols"], layout["subset_cols"]
 
-    def evaluate(weights: tuple[float, ...], tau: float) -> dict[str, float]:
+    def evaluate(weights: tuple[float, ...], tau: float) -> tuple[np.ndarray, np.ndarray]:
         mats = [norm[(n, tau)] for n, w in zip(names, weights) if w > 0]
         ws = [w for w in weights if w > 0]
         fused = mask_columns(weighted_sum(mats, ws), ref_cols)
-        return cirr_metrics(fused, tgt_cols, sub_cols)
+        return target_ranks(fused, tgt_cols), subset_ranks(fused, tgt_cols, sub_cols)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
+    ranks: list[tuple[np.ndarray, np.ndarray]] = []
     grid = simplex_grid(len(names), args.step)
     t0 = perf_counter()
     print(f"Grid: {len(grid)} weight vectors x {len(usable_taus)} QB-Norm settings")
     for tau in usable_taus:
         for w in grid:
-            met = evaluate(w, tau)
-            rows.append({**{f"w_{n}": wi for n, wi in zip(names, w)}, "qbnorm_tau": tau, **met})
+            tr, sr = evaluate(w, tau)
+            ranks.append((tr, sr))
+            met = metrics_from_ranks(tr, sr)
+            rows.append({**{f"w_{n}": wi for n, wi in zip(names, w)}, "qbnorm_tau": tau, **met, "_i": len(rows)})
     print(f"Grid done in {perf_counter() - t0:.0f}s")
 
     obj = args.objective
+    cv = None
+    if args.cv_folds and args.cv_folds > 1:
+        folds = grouped_folds([tuple(r) for r in ref_cols], args.cv_folds, args.cv_seed)
+        held_t = np.full(len(q_order), -1, dtype=np.int64)
+        held_s = np.full(len(q_order), -1, dtype=np.int64)
+        per_fold = []
+        for k in range(args.cv_folds):
+            fit_rows, test_rows = np.where(folds != k)[0], np.where(folds == k)[0]
+            scored = [(metrics_from_ranks(*ranks[r["_i"]], rows=fit_rows).get(obj, float("-inf")), r) for r in rows]
+            fit_score, chosen = max(scored, key=lambda x: x[0])
+            tr, sr = ranks[chosen["_i"]]
+            held_t[test_rows], held_s[test_rows] = tr[test_rows], sr[test_rows]
+            test_met = metrics_from_ranks(tr, sr, rows=test_rows)
+            per_fold.append({
+                "fold": k, "num_fit": int(len(fit_rows)), "num_test": int(len(test_rows)),
+                "weights": {n: chosen[f"w_{n}"] for n in names}, "qbnorm_tau": chosen["qbnorm_tau"],
+                f"fit_{obj}": fit_score, "test": test_met,
+            })
+        cv = {"folds": args.cv_folds, "seed": args.cv_seed, "group_by": "reference image",
+              "objective": obj, "pooled_held_out": metrics_from_ranks(held_t, held_s), "per_fold": per_fold}
+        (Path(args.out_dir) / "cv_results.json").parent.mkdir(parents=True, exist_ok=True)
+        (Path(args.out_dir) / "cv_results.json").write_text(json.dumps(cv, indent=2), encoding="utf-8")
+    for r in rows:
+        r.pop("_i", None)
+
     rows.sort(key=lambda r: r.get(obj, float("-inf")), reverse=True)
     with (out_dir / "results.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
@@ -143,7 +181,8 @@ def main() -> None:
             return
         vals = " | ".join(f"{100 * r.get(k, float('nan')):.2f}" for k in
                           ("R@1", "R@5", "R@10", "R@50", "Rsub@1", "Rsub@2", "Rsub@3", "Avg"))
-        lines.append(f"| {label} | {r['qbnorm_tau']:g} | {vals} |")
+        tau = r["qbnorm_tau"]
+        lines.append(f"| {label} | {tau if isinstance(tau, str) else format(tau, 'g')} | {vals} |")
 
     for n in names:
         fmt(f"{n} only", pick(lambda r, n=n: r[f"w_{n}"] == 1.0 and r["qbnorm_tau"] == 0))
@@ -152,6 +191,9 @@ def main() -> None:
     if len(names) > 1:
         fmt("Best ensemble, no QB-Norm", pick(lambda r: r["qbnorm_tau"] == 0))
         fmt("Best ensemble + QB-Norm", pick(lambda r: r["qbnorm_tau"] > 0))
+    if cv is not None:
+        r = {**cv["pooled_held_out"], "qbnorm_tau": "per fold"}
+        fmt(f"Cross-validated ({cv['folds']}-fold, held-out)", r)
     ablation = "\n".join(lines)
     (out_dir / "ablation.md").write_text(
         f"# CIRR {args.split} ablation (objective {obj})\n\n{ablation}\n\n"
@@ -160,6 +202,10 @@ def main() -> None:
     )
     print(ablation)
     print(f"\nBest {obj}={best[obj]:.4f} weights={best_cfg['weights']} tau={best_cfg['qbnorm_tau']}")
+    if cv is not None:
+        gap = best[obj] - cv["pooled_held_out"].get(obj, float("nan"))
+        print(f"Cross-validated {obj}={cv['pooled_held_out'].get(obj, float('nan')):.4f} "
+              f"(in-sample best is {gap:+.4f} higher) -> {out_dir}/cv_results.json")
     print(f"Wrote {out_dir}/results.csv, best_config.json, ablation.md")
 
 

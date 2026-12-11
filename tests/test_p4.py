@@ -133,6 +133,12 @@ def test_ensemble_and_submission(tmp_path):
     assert best["metrics"]["R@1"] > 0.8               # reference masked, good member dominates
     assert best["weights"]["good"] >= 0.5
     assert "good only" in (ens / "ablation.md").read_text()
+    cv = json.loads((ens / "cv_results.json").read_text())
+    assert cv["folds"] == 2 and sum(f["num_test"] for f in cv["per_fold"]) == 40
+    assert cv["pooled_held_out"]["num_queries"] == 40
+    assert cv["pooled_held_out"]["Avg"] <= best["metrics"]["Avg"] + 1e-9   # held-out never beats in-sample best
+    assert "Cross-validated" in (ens / "ablation.md").read_text()
+
 
     # Codabench phase = dev queries with Codabench-style IDs.
     lay = load_cirr_layout(cirr, "val")
@@ -263,3 +269,12 @@ def test_merge_lora_linear_matches_manual(tmp_path):
     res = _proc("scripts/merge_lora.py", "--base-model", str(base_dir), "--adapters", str(adapters[0]), str(bad),
                 "--model-class", "causal_lm", "--device", "cpu", "--out-dir", str(tmp_path / "x"))
     assert res.returncode != 0 and "Quy tac 1" in res.stderr
+
+
+def test_grouped_folds_keep_reference_together():
+    from cir.fusion.score_fusion import grouped_folds, metrics_from_ranks
+    groups = ["a", "a", "b", "c", "c", "c", "d"]
+    f = grouped_folds(groups, 2, seed=0)
+    assert f[0] == f[1] and f[3] == f[4] == f[5] and set(f) <= {0, 1}
+    m = metrics_from_ranks(np.array([0, 3, -1]), np.array([0, 1, -1]), rows=np.array([0, 1]))
+    assert m["R@1"] == 0.5 and m["Rsub@1"] == 0.5 and m["num_queries"] == 2

@@ -169,6 +169,34 @@ def recall_from_ranks(ranks: np.ndarray, ks: Sequence[int]) -> dict[int, float]:
     return {k: float((valid < k).mean()) for k in ks}
 
 
+def metrics_from_ranks(
+    t_ranks: np.ndarray,
+    s_ranks: np.ndarray | None = None,
+    rows: np.ndarray | None = None,
+    ks: Sequence[int] = (1, 5, 10, 50),
+    subset_ks: Sequence[int] = (1, 2, 3),
+) -> dict[str, float]:
+    """CIRR metrics from precomputed target / subset ranks, optionally on a subset of query rows."""
+    tr = t_ranks if rows is None else t_ranks[rows]
+    out: dict[str, float] = {f"R@{k}": v for k, v in recall_from_ranks(tr, ks).items()}
+    if s_ranks is not None:
+        sr = s_ranks if rows is None else s_ranks[rows]
+        out.update({f"Rsub@{k}": v for k, v in recall_from_ranks(sr, subset_ks).items()})
+        if "R@5" in out and "Rsub@1" in out:
+            out["Avg"] = (out["R@5"] + out["Rsub@1"]) / 2.0
+    out["num_queries"] = float(int((tr >= 0).sum()))
+    return out
+
+
+def grouped_folds(groups: Sequence, n_folds: int, seed: int = 0) -> np.ndarray:
+    """Fold index per row; rows sharing a group key (e.g. the reference image) stay in one fold."""
+    uniq = sorted({str(g) for g in groups})
+    rng = np.random.default_rng(seed)
+    order = rng.permutation(len(uniq))
+    fold_of = {uniq[i]: int(rank % n_folds) for rank, i in enumerate(order)}
+    return np.array([fold_of[str(g)] for g in groups], dtype=np.int64)
+
+
 def cirr_metrics(
     scores: np.ndarray,
     target_cols: Sequence[int],

@@ -10,11 +10,19 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Môi trường | Colab Pro, GPU **L4**. Secrets `KAGGLE_USERNAME` / `KAGGLE_KEY` đã tạo | Thành |
 | Drive | Đã có quyền Editor `CIR_Project`. Notebook 00 tự tạo shortcut | Thành |
 | Dataset train | CIRR train 28,225 + MagicBrush 8,807 + **IP2P 30K đã lọc** (`train_triplets_30k.json`, nhóm cung cấp; tập con của file 50K trên Kaggle, ảnh đủ) + LaSCo 50K | Sheet + nhóm |
-| Cách train | Một run chính trên cả 4 dataset (`main_4ds`). Ablation bỏ LaSCo: tuỳ chọn, tắt mặc định | Claude đề xuất |
 | Cấu hình Combiner | Mặc định repo (`scripts/train_combiner.py`): 35 epoch, bs 256, lr 1e-4, AdamW wd 1e-2, cosine, hidden 2048, dropout 0.5, margin 0.05, symmetric 0.2, tối đa 6 hard negative | Thành |
-| CodaBench | **Chỉ một phase**: "Training - Public Test", 2026-12-04 → 2026-12-30 23:59. Input = `public-inputs` = **CIRR dev** (4,181 query, không có query 2 ảnh) | Trang CodaBench |
-| Nộp bài | CodaBench (+ PinPoint nếu kịp). Không nộp server CIRR chính thức | Thành |
+| Server CIRR chính thức | Không nộp | Thành |
+| Đánh giá chéo | 2-fold trên CIRR dev theo ảnh reference (`cv_results.json`, dòng riêng trong `ablation.md`); chỉ để báo cáo, không đổi file nộp | Thành |
 | Git | Không mở PR vào `main` | Thành |
+
+## Cần thống nhất lại
+
+| Mục | Hiện tại | Ghi chú |
+|---|---|---|
+| Cách train | Một run trên cả 4 dataset (`main_4ds`); ablation bỏ LaSCo tắt | Sheet: P4 "trích feature trên cả 4 dataset". Ablation là Claude đề xuất |
+| Chọn checkpoint Combiner | Epoch có Avg cao nhất trên CIRR dev | Theo script repo; sheet không nói. Chưa biết CodaBench chấm metric nào |
+| Nộp bài | CodaBench + PinPoint | Sheet yêu cầu cả hai ("xuất submission CodaBench & PinPoint"), không phải "nếu kịp" |
+| CodaBench | Một phase "Training - Public Test", đóng 2026-12-30 23:59 | "Chấm trên CIRR dev" là suy ra từ ID `cirr:val:q:*` trong `public-inputs`; nên xác nhận với người tổ chức |
 
 ## 1. Các bước
 
@@ -44,7 +52,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 |---|---|---|---|
 | 1 | File IP2P 30K chưa có trên Drive | Chặn notebook 01 | A |
 | 2 | Chưa chạy SO400M thật trên L4 | Có thể phải chỉnh batch size trích feature | A |
-| 3 | Tune và chấm cùng trên CIRR dev → điểm CodaBench lạc quan | Báo cáo cần thêm số "trung thực" (xem câu hỏi 1) | A |
+| 3 | Tune và chấm cùng trên CIRR dev → điểm CodaBench lạc quan | Đã có đánh giá chéo cho báo cáo; chọn checkpoint vẫn dùng dev | A |
 | 4 | Sheet ghi P4 ~0.45–0.88B; SigLIP2 thực tế ~1.14B → tổng ≈ 3.82B (< 4B) | Cần sửa sheet | A |
 | 5 | Sheet ước tính P1 ~11–12 giờ, P2 ~12–13 giờ | GME merged có thể không kịp tối nay (CodaBench thì còn tới 30/12) | B |
 | 6 | Nhánh `exp/p2-gme-lasco` sửa `cir/data/triplets.py` | Có thể xung đột khi gộp code | B |
@@ -57,7 +65,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 
 **Giai đoạn A:**
 
-1. **Báo cáo điểm "trung thực":** có thêm đánh giá chéo 2 nửa trên CIRR dev không (tune trọng số trên nửa A, chấm trên nửa B và ngược lại)? Không ảnh hưởng file nộp, chỉ để báo cáo. Claude đề xuất có.
+1. Thống nhất 4 mục ở bảng "Cần thống nhất lại".
 
 **Giai đoạn B (hỏi sau):**
 
