@@ -18,6 +18,7 @@ KAGGLE_DATASETS = {
     "cirr": "ldthinhder/cs419-cirr",
     "magicbrush": "ldthinhder/magicbrush-cir-triplets",
     "ip2p": "ldthinhder/ip2p-cir-triplets-50k",
+    "lasco": "ldthinhder/lasco-cir-triplets-50k",  # ~20 GB (COCO train2014 images)
 }
 
 

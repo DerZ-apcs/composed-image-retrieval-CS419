@@ -6,8 +6,8 @@ Chạy trên **Colab L4**, theo thứ tự. Mỗi notebook tự clone nhánh `ex
 | Notebook | Việc | Thời gian (L4) | Ghi vào Drive |
 |---|---|---|---|
 | `00_setup_drive_kaggle` | Shortcut Drive, kiểm tra Kaggle, tải thử CIRR | ~5 phút | – |
-| `01_extract_features` | Feature SigLIP2 cho CIRR, MagicBrush, IP2P 25K (resume được) | ~30–45 phút | `checkpoints/p4_siglip2_combiner/features/` |
-| `02_train_combiner` | Stage 1 (CIRR+MB+IP2P); stage 2 thêm LaSCo khi có | ~10–30 phút | `checkpoints/p4_siglip2_combiner/stage1/` |
+| `01_extract_features` | Tải ~37 GB + feature SigLIP2 cho CIRR, MagicBrush, IP2P 25K, LaSCo 50K (resume được) | ~1–1.5 giờ | `checkpoints/p4_siglip2_combiner/features/` |
+| `02_train_combiner` | Run chính CIRR+MB+IP2P+LaSCo; ablation bỏ LaSCo (tuỳ chọn) | ~15–40 phút | `checkpoints/p4_siglip2_combiner/main_4ds/` |
 | `03_export_p4_outputs` | Output Quy tắc 2 + `profile.json` (Quy tắc 4) | ~10 phút | `outputs/p4_siglip2_combiner/` |
 | `04_ensemble_submission` | Grid search trọng số + QB-Norm trên CIRR dev, ablation, submission | ~5–15 phút | `outputs/ensemble/`, `submissions/` |
 | `05_merge_lora_p1p2` | (Giai đoạn B) merge LoRA P1+P2, xuất output GME merged | ~1–2 giờ | `checkpoints/gme_merged_p1_p2/`, `outputs/gme_merged_p1_p2/` |
