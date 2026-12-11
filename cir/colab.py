@@ -18,6 +18,7 @@ KAGGLE_DATASETS = {
     "cirr": "ldthinhder/cs419-cirr",
     "magicbrush": "ldthinhder/magicbrush-cir-triplets",
     "ip2p": "ldthinhder/ip2p-cir-triplets-50k",
+    "lasco": "ldthinhder/lasco-cir-triplets-50k",
 }
 
 
@@ -73,9 +74,24 @@ def project_dirs(root: Path) -> dict[str, Path]:
 
 
 def setup_kaggle(username: str, key: str) -> None:
-    """Write ~/.kaggle/kaggle.json (chmod 600) and export the env vars for the kaggle CLI."""
+    """Write ~/.kaggle/kaggle.json (chmod 600) and export env vars for the kaggle CLI.
+
+    Handles accidental JSON paste into KAGGLE_KEY, surrounding whitespace/quotes,
+    and Kaggle's newer KGAT_ API token format.
+    """
+    username = (username or "").strip().strip('"').strip("'")
+    key = (key or "").strip().strip('"').strip("'")
+    if key.startswith("{"):
+        try:
+            parsed = json.loads(key)
+            username = str(parsed.get("username", username)).strip()
+            key = str(parsed.get("key", key)).strip()
+        except Exception:
+            pass
     os.environ["KAGGLE_USERNAME"] = username
     os.environ["KAGGLE_KEY"] = key
+    if key.startswith("KGAT_"):
+        os.environ["KAGGLE_API_TOKEN"] = key
     cfg = Path.home() / ".kaggle" / "kaggle.json"
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text(json.dumps({"username": username, "key": key}), encoding="utf-8")
@@ -91,7 +107,14 @@ def kaggle_download(slug: str, dest: str | Path) -> Path:
         return dest
     dest.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {slug} -> {dest} ...", flush=True)
-    subprocess.run(["kaggle", "datasets", "download", slug, "-p", str(dest), "--unzip", "-q"], check=True)
+    res = subprocess.run(
+        ["kaggle", "datasets", "download", slug, "-p", str(dest), "--unzip", "-q"],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()
+        raise RuntimeError(f"kaggle download failed for {slug} (rc={res.returncode}): {detail}")
     marker.write_text(slug, encoding="utf-8")
     return dest
 
