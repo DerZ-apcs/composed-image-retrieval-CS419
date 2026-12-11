@@ -6,20 +6,23 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 
 | Mục | Quyết định | Nguồn |
 |---|---|---|
-| Encoder | **SigLIP2** SO400M `timm/ViT-SO400M-16-SigLIP2-384` (~1.14B), đóng băng | Thành |
+| Encoder | **SigLIP2** SO400M (~1.14B) là bản chính. Có thêm **SigLIP1** `ViT-SO400M-14-SigLIP-384` (~0.88B) để so sánh: đặt `ENCODER = "siglip1"` trong notebook, cache/checkpoint/output tách riêng (`p4_siglip1_combiner`) | Thành |
 | Môi trường | Colab Pro, GPU **L4**. Secrets `KAGGLE_USERNAME` / `KAGGLE_KEY` đã tạo | Thành |
 | Drive | Đã có quyền Editor `CIR_Project`. Notebook 00 tự tạo shortcut | Thành |
 | Dataset train | CIRR train 28,225 + MagicBrush 8,807 + **IP2P 30K đã lọc** (`train_triplets_30k.json`, nhóm cung cấp; tập con của file 50K trên Kaggle, ảnh đủ) + LaSCo 50K | Sheet + nhóm |
 | Cấu hình Combiner | Mặc định repo (`scripts/train_combiner.py`): 35 epoch, bs 256, lr 1e-4, AdamW wd 1e-2, cosine, hidden 2048, dropout 0.5, margin 0.05, symmetric 0.2, tối đa 6 hard negative | Thành |
 | Server CIRR chính thức | Không nộp | Thành |
 | Đánh giá chéo | 2-fold trên CIRR dev theo ảnh reference (`cv_results.json`, dòng riêng trong `ablation.md`); chỉ để báo cáo, không đổi file nộp | Thành |
+| Ablation dataset | Bỏ lần lượt từng dataset (4 run) + chỉ CIRR (1 run), cùng cấu hình, chọn trên CIRR dev → `ablation_datasets.md` (notebook 02) | Thành |
+| Merge LoRA | Quét 6 tổ hợp: linear (P1/P2 = 0.5/0.5, 0.7/0.3, 0.3/0.7) + TIES (density 0.3, 0.5, 0.7) trên CIRR dev → `ablation_merge.md`; bản tốt nhất lưu `gme_merged_p1_p2` (notebook 05) | Thành |
+| BGE-VL placeholder | Không làm, đợi Kiên | Thành |
 | Git | Không mở PR vào `main` | Thành |
 
 ## Cần thống nhất lại
 
 | Mục | Hiện tại | Ghi chú |
 |---|---|---|
-| Cách train | Một run trên cả 4 dataset (`main_4ds`); ablation bỏ LaSCo tắt | Sheet: P4 "trích feature trên cả 4 dataset". Ablation là Claude đề xuất |
+| Cách train | Một run trên cả 4 dataset (`main_4ds`) | Sheet: P4 "trích feature trên cả 4 dataset" |
 | Chọn checkpoint Combiner | Epoch có Avg cao nhất trên CIRR dev | Theo script repo; sheet không nói. Chưa biết CodaBench chấm metric nào |
 | Nộp bài | CodaBench + PinPoint | Sheet yêu cầu cả hai ("xuất submission CodaBench & PinPoint"), không phải "nếu kịp" |
 | CodaBench | Một phase "Training - Public Test", đóng 2026-12-30 23:59 | "Chấm trên CIRR dev" là suy ra từ ID `cirr:val:q:*` trong `public-inputs`; nên xác nhận với người tổ chức |
@@ -34,14 +37,15 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 - [ ] **Upload `train_triplets_30k.json` lên Drive `CIR_Project/data/ip2p/`** (notebook 01 dừng nếu thiếu)
 - [ ] `00_setup_drive_kaggle` (~5 phút)
 - [ ] `01_extract_features`: tải ~37 GB, trích feature 6 split (~1–1.5 giờ)
-- [ ] `02_train_combiner`: run `main_4ds` (~15–40 phút)
+- [ ] `02_train_combiner`: run `main_4ds` (~15–40 phút) + 5 run ablation dataset (~1–2 giờ, có thể chạy sau)
+- [ ] (Tuỳ chọn) Lặp 01–03 với `ENCODER = "siglip1"` để so sánh (~1.5–2 giờ)
 - [ ] `03_export_p4_outputs` (~10 phút)
 - [ ] `04_ensemble_submission`: P4 (+ P3 nếu có) → zip CodaBench (~10 phút)
 - [ ] Điền bảng kết quả bên dưới, gửi nhóm
 
 ### Giai đoạn B: khi có P1/P2/P3
 
-- [ ] `05_merge_lora_p1p2`: merge linear + TIES, xuất output GME merged
+- [ ] `05_merge_lora_p1p2`: quét 6 tổ hợp merge (~1.5 giờ), xuất output đầy đủ cho bản tốt nhất
 - [ ] `04` chạy chính thức với P4 + P3 + GME merged
 - [ ] Đo hiệu năng toàn hệ thống, kiểm tra tổng tham số < 4B
 - [ ] Đưa file nộp vào `CIR_Project/submissions/`
@@ -58,7 +62,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | 6 | Nhánh `exp/p2-gme-lasco` sửa `cir/data/triplets.py` | Có thể xung đột khi gộp code | B |
 | 7 | `export_gme_outputs.py` chưa test | Rủi ro ở bước 05 | B |
 | 8 | Chưa có số hiệu năng cho cả hệ thống ensemble | Thiếu số cho Quy tắc 4 | B |
-| 9 | Sheet nhắc BLIP-ITM reranker; hiện chỉ làm Combiner | Chỉ cần nếu nhóm muốn | B |
+| 9 | BLIP-ITM reranker chưa có code; SigLIP2 + BLIP-ITM vượt 4B (xem bảng tổ hợp) | Cần chọn tổ hợp trước khi viết code | B |
 | 10 | PinPoint: nguồn `github.com/pinterest/pinpoint-dataset` (nhánh P2), định dạng nộp chưa rõ | Chưa nộp được PinPoint | Sau |
 
 ## 3. Cần Thành trả lời / làm
@@ -69,9 +73,21 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 
 **Giai đoạn B (hỏi sau):**
 
-2. Nếu P3 chưa xong: dùng BGE-VL zero-shot làm placeholder không?
-3. Ai export output GME merged: Thành (notebook 05) hay P1/P2?
-4. Có thêm BLIP-ITM reranker không?
+2. Ai export output GME merged: Thành (notebook 05) hay P1/P2?
+3. Chọn tổ hợp encoder + reranker nào để thử (bảng dưới).
+
+### Tổ hợp P4 (ngân sách còn lại cho P4 = 4.0 − GME 2.21 − BGE 0.43 = **1.36B**)
+
+| # | Tổ hợp | Tham số P4 | Tổng | Hợp lệ | Trạng thái |
+|---|---|---|---|---|---|
+| A | SigLIP2 + Combiner | ~1.18B | ~3.82B | Có | Có code |
+| B | SigLIP1 + Combiner | ~0.92B | ~3.56B | Có | Có code |
+| C | SigLIP2 + Combiner + BLIP-ITM base rerank top-50 | ~1.40B | ~4.04B | **Vượt** | – |
+| D | SigLIP1 + Combiner + BLIP-ITM base rerank top-50 | ~1.14B | ~3.78B | Có | Chưa có code |
+| E | SigLIP1 + Combiner + BLIP-ITM large rerank | ~1.39B | ~4.03B | **Vượt** | – |
+| F | Ensemble (GME + BGE + P4-SigLIP1) + BLIP-ITM base rerank top-50 của ensemble | như D | ~3.78B | Có | Chưa có code |
+
+BLIP-ITM base ~0.22B, large ~0.47B. Reranker cần một bước truy xuất đứng trước (Combiner hoặc ensemble) và chỉ chấm lại top-50.
 
 ## 4. Báo cáo cho nhóm
 
@@ -101,4 +117,9 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Run | R@1 | R@5 | R@10 | R@50 | Rsub@1 | Avg | Peak VRAM | ms/query | Precision |
 |---|---|---|---|---|---|---|---|---|---|
 | `main_4ds` | | | | | | | | | |
+| `ablation_no_cirr` | | | | | | | | | |
+| `ablation_no_magicbrush` | | | | | | | | | |
+| `ablation_no_ip2p` | | | | | | | | | |
 | `ablation_no_lasco` | | | | | | | | | |
+| `ablation_cirr_only` | | | | | | | | | |
+| SigLIP1 `main_4ds` | | | | | | | | | |
