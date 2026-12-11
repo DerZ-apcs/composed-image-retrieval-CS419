@@ -1,0 +1,18 @@
+{
+  "base_model": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct",
+  "epochs": 1,
+  "global_step": 9778,
+  "total_samples": 78225,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "elapsed_sec": 40449.6
+}

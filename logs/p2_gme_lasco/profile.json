@@ -1,0 +1,21 @@
+{
+  "num_queries": 100,
+  "total_time_s": 10.0316,
+  "avg_latency_ms": 100.316,
+  "peak_ram_mb": 13524.08,
+  "peak_vram_mb": 4288.22,
+  "parameter_counts": {
+    "gme": 2208985600,
+    "total": 2208985600
+  },
+  "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpu_count": 12,
+    "cuda_available": true,
+    "torch": "2.14.1+cu130",
+    "gpu_name": "NVIDIA L4"
+  },
+  "precision": "bfloat16",
+  "params": 2208985600
+}

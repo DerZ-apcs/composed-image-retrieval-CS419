@@ -1,0 +1,21 @@
+{
+  "model": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct",
+  "lora": "/content/drive/MyDrive/p2_gme_lasco_checkpoints",
+  "cirr_dev": {
+    "R@1": 0.48433389141353744,
+    "R@5": 0.7833054293231284,
+    "R@10": 0.8691700550107629,
+    "R@50": 0.9669935422147812,
+    "Rsub@1": 0.8120066969624492,
+    "Rsub@2": 0.9306386032049749,
+    "Rsub@3": 0.9734513274336283,
+    "Avg": 0.7976560631427888,
+    "num_queries": 4181.0
+  },
+  "efficiency": {
+    "avg_latency_ms": 100.316,
+    "peak_vram_mb": 4288.22,
+    "precision": "bfloat16",
+    "params": 2208985600
+  }
+}
