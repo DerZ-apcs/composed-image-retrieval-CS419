@@ -100,8 +100,8 @@ def main() -> None:
     cfg = load_config(args.config)
     tcfg, ccfg = cfg.get("train", {}), cfg.get("combiner", {})
     datasets = args.datasets or tcfg.get("datasets", ["cirr_train"])
-    epochs = args.epochs or int(tcfg.get("epochs", 30))
-    batch_size = args.batch_size or int(tcfg.get("batch_size", 512))
+    epochs = args.epochs or int(tcfg.get("epochs", 35))
+    batch_size = args.batch_size or int(tcfg.get("batch_size", 256))
     lr = args.lr or float(tcfg.get("lr", 1e-4))
     save_every = args.save_every_steps or int(tcfg.get("save_every_steps", 1000))
     caps = {k: int(v) for k, v in (c.split("=") for c in args.cap)}

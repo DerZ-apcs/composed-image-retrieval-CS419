@@ -39,8 +39,8 @@ combiner:
 
 train:
   datasets: [cirr_train, magicbrush, ip2p, lasco]
-  epochs: 30
-  batch_size: 512
+  epochs: 35
+  batch_size: 256
   lr: 1.0e-4
   weight_decay: 1.0e-2
   hard_neg_margin: 0.05
