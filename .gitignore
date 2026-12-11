@@ -22,3 +22,6 @@ build/
 # Local config overrides & archives
 configs/local.yaml
 *.zip
+
+# Visual Studio
+.vs/

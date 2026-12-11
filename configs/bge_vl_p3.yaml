@@ -1,0 +1,26 @@
+data:
+  cirr_root: ./data/cirr
+  pinpoint_root: ./data/pinpoint
+  index_dir: ./artifacts/p3_val_index
+
+encoder:
+  hf_id: /kaggle/input/<...>/p3_bge_ip2p/final   # the folder holding model.safetensors
+  loader: bge_vl
+  dim: 768
+  context_length: 77
+  device: auto
+  dtype: float16          # if the loader rejects it, use auto
+  normalized: true
+
+fusion:
+  method: weighted_sum    # == normalize(norm(txt) + norm(img)) at alpha 0.5, same as training compose()
+  alpha: 0.5
+  combiner_checkpoint: null
+
+retrieval:
+  top_k: 50
+  hubness_weight: 0.0     # raw cosine, no QB-Norm, per the lead's format
+  rerank_candidate_k: 50
+
+rerank:
+  enabled: false
