@@ -278,3 +278,75 @@ def test_grouped_folds_keep_reference_together():
     assert f[0] == f[1] and f[3] == f[4] == f[5] and set(f) <= {0, 1}
     m = metrics_from_ranks(np.array([0, 3, -1]), np.array([0, 1, -1]), rows=np.array([0, 1]))
     assert m["R@1"] == 0.5 and m["Rsub@1"] == 0.5 and m["num_queries"] == 2
+
+
+# ---------------------------------------------------------------- BLIP-ITM rerank (combos D and F)
+def test_rerank_scores_keeps_first_stage_at_lambda_zero():
+    from cir.rerank.blip_itm import rerank_scores, topk_candidates
+
+    rng = np.random.default_rng(3)
+    s = rng.normal(size=(5, 12))
+    s[:, 0] = -np.inf                                   # masked reference
+    cand = topk_candidates(s, 4)
+    assert (cand != 0).all() and (np.take_along_axis(s, cand, 1)[:, :-1] >= np.take_along_axis(s, cand, 1)[:, 1:]).all()
+    itm = rng.normal(size=cand.shape)
+    assert (np.argsort(-rerank_scores(s, cand, itm, 0.0), 1)[:, :8] == np.argsort(-s, 1)[:, :8]).all()
+    out = rerank_scores(s, cand, itm, None)             # ITM only: top-4 reordered by ITM, rest unchanged
+    assert (np.argsort(-out, 1)[:, 0] == cand[np.arange(5), np.argmax(itm, 1)]).all()
+    assert np.isneginf(out[:, 0]).all()
+
+
+class _OracleItm:
+    """Fake ITM: high score for the true target, noise otherwise (no model download)."""
+
+    def __init__(self, targets: dict[str, str]):
+        self.targets, self.calls = targets, 0
+
+    def score(self, texts, image_paths, q_idx, img_idx):
+        self.calls += 1
+        rng = np.random.default_rng(0)
+        hit = np.array([Path(image_paths[i]).stem == self.targets.get(texts[q]) for q, i in zip(q_idx, img_idx)])
+        self.profile = {"model": "oracle", "num_pairs": int(len(q_idx))}
+        return (3.0 * hit + rng.normal(0, 0.1, len(q_idx))).astype(np.float32)
+
+
+def test_rerank_itm_tunes_lambda_and_writes_submission(tmp_path):
+    sys.path.insert(0, str(REPO / "scripts"))
+    import rerank_itm
+
+    rng = np.random.default_rng(1)
+    cirr = tmp_path / "cirr"
+    _make_cirr(cirr, "val", 60, 40, rng)
+    _member(tmp_path / "weak", cirr, "cirr_dev", "val", 0.15, rng)
+    caps = json.loads((cirr / "captions" / "cap.rc2.val.json").read_text())
+    phase = tmp_path / "phase"
+    phase.mkdir()
+    lay = load_cirr_layout(cirr, "val")
+    (phase / "images.csv").write_text("image_id,location\n" + "".join(f"cirr:img:{g},x\n" for g in lay["gallery_ids"]))
+    (phase / "queries.csv").write_text("input_id,instruction,reference_image_id,reference_image_id_2\n" + "".join(
+        f"cirr:val:q:{c['pairid']},{c['caption']},cirr:img:{c['reference']},\n" for c in caps))
+    oracle = _OracleItm({c["caption"]: c["target_hard"] for c in caps})
+    out = tmp_path / "rr"
+    argv = ["--member", f"weak={tmp_path / 'weak'}", "--cirr-root", str(cirr), "--phase-dir", str(phase),
+            "--top-k", "10", "--out-dir", str(out)]
+    rerank_itm.main(argv, scorer=oracle)
+
+    cfg = json.loads((out / "rerank_config.json").read_text())
+    assert cfg["lambda"] > 0 and cfg["metrics"]["R@1"] > cfg["first_stage_metrics"]["R@1"]
+    assert cfg["first_stage_metrics"]["R@10"] == cfg["metrics"]["R@10"]   # rerank only reorders the top-10
+    assert sum(f["num_test"] for f in cfg["cv"]["per_fold"]) == 40
+    assert "cross-validated" in (out / "ablation_rerank.md").read_text()
+    rows = (out / "codabench" / "submission.csv").read_text().splitlines()
+    assert rows[0] == "input_id,image_ids" and len(rows) == 41
+    first = json.loads(rows[1].split(",", 1)[1].strip('"').replace('""', '"'))
+    assert f"cirr:img:{caps[0]['reference']}" not in first and len(first) == 50
+
+    rerank_itm.main(argv, scorer=oracle)                # second run reuses cached ITM scores
+    assert oracle.calls == 1
+
+
+def test_pinpoint_query_ids_match_official_evaluator():
+    sys.path.insert(0, str(REPO / "scripts"))
+    from make_submission import pinpoint_qid
+
+    assert pinpoint_qid("query_00042") == "00042" and pinpoint_qid("7") == "00007" and pinpoint_qid("pinpoint:q:12") == "00012"

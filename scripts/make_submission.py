@@ -4,7 +4,7 @@ Targets:
   codabench   CS419 Codabench phase folder (images.csv + queries.csv) -> submission.csv + root ZIP
               (the phase is matched to the members' cirr_dev or cirr_test1 matrices by ID coverage)
   cirr_test1  official CIRR test-server JSONs (recall top-50 and recall_subset top-3)
-  pinpoint    {query_id: [top-50 image ids]} JSON from the members' PinPoint embeddings
+  pinpoint    official PinPoint results JSON {"00001": {"retrieved_items": [...top-50]}} from the members' PinPoint embeddings
 
 Example:
     python scripts/make_submission.py --config $OUT/ensemble/best_config.json \
@@ -130,11 +130,20 @@ def make_pinpoint(members, weights, tau, pinpoint_root: str | None, out_dir: Pat
         fused = mask_columns(fused, [[col.get(canonical_id(r), -1) for r in refs.get(qid, [])] for qid in q_order])
     else:
         print("[pinpoint] WARNING: --pinpoint-root not given, reference images are not excluded")
-    preds = dict(zip(q_order, topk_ids(fused, g_order, k=top_k)))
+    # Official PinPoint format (pinpoint-dataset/evaluate.py): {"00001": {"retrieved_items": [signature, ...]}}
+    preds = {pinpoint_qid(q): {"retrieved_items": [canonical_id(x) for x in ids]}
+             for q, ids in zip(q_order, topk_ids(fused, g_order, k=top_k))}
     d = out_dir / "pinpoint"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "pinpoint_predictions.json").write_text(json.dumps(preds), encoding="utf-8")
-    print(f"[pinpoint] wrote {d}/pinpoint_predictions.json ({len(preds)} queries)")
+    (d / "pinpoint_results.json").write_text(json.dumps(preds), encoding="utf-8")
+    print(f"[pinpoint] wrote {d}/pinpoint_results.json ({len(preds)} queries); score it with "
+          f"python evaluate.py --results {d}/pinpoint_results.json (in the pinpoint-dataset repo)")
+
+
+def pinpoint_qid(raw: str) -> str:
+    """``query_00042`` / ``42`` -> ``00042`` (same rule as pinpoint-dataset utils.normalize_query_id)."""
+    digits = "".join(ch for ch in canonical_id(raw) if ch.isdigit())
+    return digits.zfill(5) if digits else str(raw)
 
 
 def main() -> None:

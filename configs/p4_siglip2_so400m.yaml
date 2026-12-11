@@ -26,7 +26,7 @@ triplet_datasets:
     limit: null        # all 8.8K
   ip2p:
     root: ip2p_root
-    ann: train_triplets_30k.json   # team-filtered 30K subset of the Kaggle 50K file (Drive: CIR_Project/data/ip2p/)
+    ann: train_triplets_30k.json   # team-filtered 30K subset of the Kaggle 50K file (Drive: CIR_Project/ root)
     limit: null
   lasco:
     root: lasco_root

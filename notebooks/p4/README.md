@@ -11,6 +11,7 @@ Chạy trên **Colab L4**, theo thứ tự. Mỗi notebook tự clone nhánh `ex
 | `03_export_p4_outputs` | Output Quy tắc 2 + `profile.json` (Quy tắc 4) | ~10 phút | `outputs/p4_siglip2_combiner/` |
 | `04_ensemble_submission` | Grid search trọng số + QB-Norm trên CIRR dev, ablation, submission | ~5–15 phút | `outputs/ensemble/`, `submissions/` |
 | `05_merge_lora_p1p2` | (Giai đoạn B) merge LoRA P1+P2, xuất output GME merged | ~1–2 giờ | `checkpoints/gme_merged_p1_p2/`, `outputs/gme_merged_p1_p2/` |
+| `06_rerank_blip_itm` | BLIP-ITM base chấm lại top-50: D (tầng 1 = P4), F (tầng 1 = ensemble); λ chọn trên dev + CV 2-fold | ~15–25 phút / lần | `outputs/rerank_{D,F}_<encoder>/`, `submissions/rerank_*` |
 
 ## Quy ước output (Quy tắc 2) – các member khác cần khớp
 
