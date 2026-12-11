@@ -16,6 +16,8 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Ablation dataset | Bỏ lần lượt từng dataset (4 run) + chỉ CIRR (1 run), cùng cấu hình, chọn trên CIRR dev → `ablation_datasets.md` (notebook 02) | Thành |
 | Merge LoRA | Quét 6 tổ hợp: linear (P1/P2 = 0.5/0.5, 0.7/0.3, 0.3/0.7) + TIES (density 0.3, 0.5, 0.7) trên CIRR dev → `ablation_merge.md`; bản tốt nhất lưu `gme_merged_p1_p2` (notebook 05) | Thành |
 | BGE-VL placeholder | Không làm, đợi Kiên | Thành |
+| Export GME merged | Đợi Thịnh (P1) và Gia (P2) train xong adapter, sau đó Thành merge + export bằng notebook 05 | Thành |
+| Phụ thuộc | A, B, D chỉ dùng model của Thành, chạy ngay được. Notebook 05, notebook 04 (ensemble) và F cần output P1/P2/P3 | Thành |
 | Git | Không mở PR vào `main` | Thành |
 
 ## Cần thống nhất lại
@@ -73,8 +75,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 
 **Giai đoạn B (hỏi sau):**
 
-2. Ai export output GME merged: Thành (notebook 05) hay P1/P2?
-3. Chọn tổ hợp encoder + reranker nào để thử (bảng dưới).
+2. Chọn tổ hợp encoder + reranker nào để thử (bảng dưới).
 
 ### Tổ hợp P4 (ngân sách còn lại cho P4 = 4.0 − GME 2.21 − BGE 0.43 = **1.36B**)
 
