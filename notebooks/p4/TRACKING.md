@@ -9,7 +9,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Encoder | SigLIP2 SO400M, `timm/ViT-SO400M-16-SigLIP2-384` (1152 chiều, ~1.14B tham số), đóng băng | Thành |
 | Môi trường | Colab Pro, GPU **L4** (24 GB). Kaggle đọc qua Secrets `KAGGLE_USERNAME` / `KAGGLE_KEY` | Thành |
 | Drive | Shortcut `CIR_Project` trong My Drive, notebook 00 tự tạo | Thành |
-| Dataset train | CIRR train + MagicBrush (8.8K) + IP2P (25K ngẫu nhiên, seed 42) + LaSCo (`ldthinhder/lasco-cir-triplets-50k`, 50K) | Thành / mặc định |
+| Dataset train | CIRR train (28,225, toàn bộ) + MagicBrush (8,807, toàn bộ) + IP2P (25K ngẫu nhiên seed 42 trong file 50K) + LaSCo (50K, toàn bộ file `train_triplets_50k.json`, vốn là tập con của LaSCo gốc 359,268) | Kaggle / mặc định |
 | Cách train | Một run chính trên cả 4 dataset (`main_4ds`). Run bỏ LaSCo là ablation, tắt mặc định | Claude đề xuất |
 | Cấu hình Combiner | 35 epoch, bs 256, lr 1e-4, AdamW wd 1e-2, cosine, hidden 2048, dropout 0.5, margin 0.05, symmetric 0.2, tối đa 6 hard negative | Mặc định của `scripts/train_combiner.py` trong repo, **không có trong bảng task** |
 | Nộp CIRR server chính thức | Không cần. Vẫn xuất `sim_cirr_test1.npy` theo Quy tắc 2 | Thành |
@@ -19,7 +19,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 
 | Bước | Notebook | Thời gian | Có thể bỏ nếu thiếu giờ |
 |---|---|---|---|
-| 0 | Thêm Secrets + được share `CIR_Project` (xem mục 3) | 5 phút | Không |
+| 0 | ~~Thêm Secrets + được share `CIR_Project`~~ (xong) | – | – |
 | 1 | `00_setup_drive_kaggle` | 5 phút | Không |
 | 2 | `01_extract_features`: tải ~37 GB + trích feature | 1–1.5 giờ | Không |
 | 3 | `02_train_combiner` (run chính) | 15–40 phút | Không. Ablation bỏ LaSCo: có |
@@ -35,7 +35,7 @@ Tổng giai đoạn A: khoảng **2–2.5 giờ**. Nên bắt đầu ngay.
 
 - [x] Code: trích feature, train Combiner, export, ensemble, tạo submission, merge LoRA (24 test qua)
 - [x] Notebook Colab `00`–`05`, đã có LaSCo trong run chính
-- [ ] Thêm Colab Secrets và xin quyền folder `CIR_Project`
+- [x] Thêm Colab Secrets và có quyền Editor folder `CIR_Project`
 - [ ] `00_setup_drive_kaggle`
 - [ ] `01_extract_features`
 - [ ] `02_train_combiner`: run `main_4ds`
@@ -56,7 +56,6 @@ Tổng giai đoạn A: khoảng **2–2.5 giờ**. Nên bắt đầu ngay.
 |---|---|---|---|
 | 1 | Chưa chạy SO400M thật trên Colab L4 | Có thể phải chỉnh batch size trích feature | A |
 | 2 | Chưa rõ phase CodaBench cuối (`public-inputs` hiện là CIRR dev, 4181 query) | Có thể cần export thêm split | A |
-| 3 | Chưa có Colab Secrets và quyền folder `CIR_Project` | **Chặn mọi notebook** | A |
 | 4 | Chưa biết tập con IP2P của Kiên. Đang dùng 25K ngẫu nhiên seed 42 | Chỉ ảnh hưởng tính nhất quán khi báo cáo, không ảnh hưởng ensemble | A |
 | 5 | Nhánh `exp/p2-gme-lasco` của Gia chưa xuất `sim_*.npy` / `*_ids.json` theo Quy tắc 2, và có sửa `cir/data/triplets.py` | Có thể xung đột khi gộp code; GME chưa vào ensemble được | B |
 | 6 | `export_gme_outputs.py` chưa test (cần GPU và adapter thật) | Rủi ro ở bước 05 | B |
@@ -66,19 +65,12 @@ Tổng giai đoạn A: khoảng **2–2.5 giờ**. Nên bắt đầu ngay.
 
 ## 3. Việc Thành cần làm / trả lời
 
-**Làm ngay (đang chặn):**
-
-1. **Kaggle token:** vào kaggle.com → Settings → API → *Create New Token*, file `kaggle.json` tải về có `username` và `key`.
-2. **Colab Secrets:** trong notebook bấm biểu tượng chìa khoá bên trái → *Add new secret*:
-   - `KAGGLE_USERNAME` = giá trị `username`
-   - `KAGGLE_KEY` = giá trị `key`
-   - Bật *Notebook access* cho cả hai.
-3. **Drive:** nhờ người sở hữu folder `CIR_Project` share quyền **Editor** cho tài khoản Google bạn dùng trên Colab. Notebook 00 sẽ tự tạo shortcut.
+Secrets `KAGGLE_USERNAME` / `KAGGLE_KEY` và quyền Editor `CIR_Project`: **đã xong**.
 
 **Cần trả lời:**
 
-4. **LaSCo:** dùng cả 50K (mặc định hiện tại) hay giới hạn 25K để trích feature nhanh hơn khoảng 20 phút?
-5. **CodaBench:** phase chấm điểm cuối là phase nào, dùng file input nào, có query 2 ảnh không?
+1. **LaSCo:** dùng cả 50K (mặc định hiện tại) hay giới hạn 25K để trích feature nhanh hơn khoảng 20 phút?
+2. **CodaBench:** phase chấm điểm cuối là phase nào, dùng file input nào, có query 2 ảnh không?
 
 Để giai đoạn B mới hỏi: BGE-VL zero-shot làm placeholder cho P3; cách tính ngân sách 4B; ai export GME merged.
 
