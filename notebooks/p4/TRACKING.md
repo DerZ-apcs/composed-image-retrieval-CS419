@@ -9,7 +9,7 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Encoder | SigLIP2 SO400M, `timm/ViT-SO400M-16-SigLIP2-384` (1152 chiều, ~1.14B tham số), đóng băng | Thành |
 | Môi trường | Colab Pro, GPU **L4** (24 GB). Kaggle đọc qua Secrets `KAGGLE_USERNAME` / `KAGGLE_KEY` | Thành |
 | Drive | Shortcut `CIR_Project` trong My Drive, notebook 00 tự tạo | Thành |
-| Dataset train | CIRR train (28,225, toàn bộ) + MagicBrush (8,807, toàn bộ) + IP2P (25K ngẫu nhiên seed 42 trong file 50K) + LaSCo (50K, toàn bộ file `train_triplets_50k.json`, vốn là tập con của LaSCo gốc 359,268) | Kaggle / mặc định |
+| Dataset train | CIRR train (28,225, toàn bộ) + MagicBrush (8,807, toàn bộ) + IP2P (25K ngẫu nhiên seed 42 trong file 50K) + LaSCo (50K, toàn bộ file `train_triplets_50k.json`, vốn là tập con của LaSCo gốc 359,268) | Sheet: P4 "trích feature trên cả 4 dataset", LaSCo "Full 50K"; IP2P sheet chỉ ghi 25–30K, **không quy định seed** |
 | Cách train | Một run chính trên cả 4 dataset (`main_4ds`). Run bỏ LaSCo là ablation, tắt mặc định | Claude đề xuất |
 | Cấu hình Combiner | 35 epoch, bs 256, lr 1e-4, AdamW wd 1e-2, cosine, hidden 2048, dropout 0.5, margin 0.05, symmetric 0.2, tối đa 6 hard negative | Mặc định của `scripts/train_combiner.py` trong repo, **không có trong bảng task** |
 | Nộp CIRR server chính thức | Không cần. Vẫn xuất `sim_cirr_test1.npy` theo Quy tắc 2 | Thành |
@@ -60,7 +60,8 @@ Tổng giai đoạn A: khoảng **2–2.5 giờ**. Nên bắt đầu ngay.
 | 5 | Nhánh `exp/p2-gme-lasco` của Gia chưa xuất `sim_*.npy` / `*_ids.json` theo Quy tắc 2, và có sửa `cir/data/triplets.py` | Có thể xung đột khi gộp code; GME chưa vào ensemble được | B |
 | 6 | `export_gme_outputs.py` chưa test (cần GPU và adapter thật) | Rủi ro ở bước 05 | B |
 | 7 | Chưa có số hiệu năng cho cả hệ thống ensemble | Thiếu số cho Quy tắc 4 | B |
-| 8 | Ngân sách tham số ≈ 3.82B, sát 4B | Cần chốt cách tính | B |
+| 8 | Ngân sách: sheet ghi P4 ~0.45–0.88B (tổng 3.09–3.52B), nhưng SigLIP2 SO400M thực tế ~1.14B (text tower Gemma vocab 256K) → tổng ≈ 3.82B, vẫn < 4B nhưng **lệch sheet** | Cần cập nhật sheet hoặc đổi encoder | A |
+| 10 | Sheet ước tính P1 ~11–12h, P2 ~12–13h train; deadline tối nay | GME merged có thể không kịp vào ensemble | B |
 | 9 | PinPoint: nhánh P2 tải từ `github.com/pinterest/pinpoint-dataset`; định dạng nộp chưa rõ | Chưa nộp được PinPoint | Sau |
 
 ## 3. Việc Thành cần làm / trả lời
