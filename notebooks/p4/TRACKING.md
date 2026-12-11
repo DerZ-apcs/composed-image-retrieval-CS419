@@ -23,6 +23,14 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 | Định dạng nộp PinPoint | JSON chuẩn của `pinpoint-dataset/evaluate.py`: `{"00001": {"retrieved_items": [signature, ... top-50]}}` → `submissions/<tag>/pinpoint/pinpoint_results.json` | README PinPoint |
 | Git | Không mở PR vào `main` | Thành |
 
+## Tình trạng Drive (kiểm tra 2026-12-11 trưa)
+
+| Thành viên | Adapter / checkpoint | Output | Ghi chú |
+|---|---|---|---|
+| P1 Thịnh | **Có**: `checkpoints/gme_qwen2vl_cirr_mb/` (`adapter_config.json` + `adapter_model.safetensors`, 09:59; thư mục con `epoch_1_resumed`, `checkpoint_1000…4000_resumed`). Config đúng Quy tắc 1: r=16, alpha=32, dropout 0.05, 7 module, rslora tắt, base `gme-Qwen2-VL-2B-Instruct` | Có ở `p1_outputs/` nhưng sai tên/chỗ theo Quy tắc 2 | Tên thư mục khác sheet (`p1_gme_mb`). Chưa rõ đã đủ 2 epoch (chỉ thấy `epoch_1_resumed`) |
+| P2 Gia | **Chưa có**: `checkpoints/` có 4 thư mục trùng tên `p2_gme_lasco` + `p2_gme_lasco_v1`, **cả 5 đều trống** | `outputs/p2_gme_lasco/` trống | Hỏi Gia lưu adapter ở đâu; nên xoá các thư mục trùng tên |
+| P3 Kiên | Chưa có | Chưa có | |
+
 ## Cần thống nhất lại
 
 | Mục | Hiện tại | Ghi chú |
@@ -49,7 +57,13 @@ Cập nhật: 2026-12-11. Nhánh: `exp/p4-ensemble-rerank` (không mở PR vào 
 - [ ] `04_ensemble_submission`: P4 (+ P3 nếu có) → zip CodaBench (~10 phút)
 - [ ] Điền bảng kết quả bên dưới, gửi nhóm
 
-### Giai đoạn B: khi có P1/P2/P3
+### Chạy được ngay nhờ có P1
+
+- [ ] `05` phần 0: xuất GME = P1 một mình → `outputs/gme_p1_only/` (~1–1.5 giờ)
+- [ ] `04` với P4 + GME(P1) (notebook 04 tự dùng `gme_p1_only` khi chưa có merged)
+- [ ] `06` phần F trên ensemble P4 + GME(P1) (bản tạm)
+
+### Giai đoạn B: khi có P2 và P3
 
 - [ ] `05_merge_lora_p1p2`: quét 6 tổ hợp merge (~1.5 giờ), xuất output đầy đủ cho bản tốt nhất
 - [ ] `04` chạy chính thức với P4 + P3 + GME merged
