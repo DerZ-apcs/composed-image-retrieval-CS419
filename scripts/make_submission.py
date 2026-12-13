@@ -117,7 +117,15 @@ def make_pinpoint(members, weights, tau, pinpoint_root: str | None, out_dir: Pat
         qe, ge, qids, gids, bank = m.pinpoint()
         if q_order is None:
             q_order, g_order = qids, gids
-        sims = align_matrix(qe @ ge.T, qids, gids, q_order, g_order)
+        raw = qe @ ge.T
+        have = {canonical_id(x) for x in gids}
+        gone = [x for x in g_order if canonical_id(x) not in have]
+        if gone:   # member thiếu vài ảnh gallery (vd. P3: 109596 vs 109598): điền điểm trung bình hàng -> trung tính sau Z-score
+            print(f"[pinpoint] [{name}] thiếu {len(gone)} ảnh gallery, điền điểm trung bình: {gone[:5]}")
+            raw = np.concatenate([raw, np.repeat(raw.mean(axis=1, keepdims=True), len(gone), axis=1)], axis=1)
+            gids = list(gids) + gone
+            bank = None   # bank cũng không có các cột này; tắt QB-Norm cho member này
+        sims = align_matrix(raw, qids, gids, q_order, g_order)
         bank_sims = align_columns(bank @ ge.T, gids, g_order) if (bank is not None and tau > 0) else None
         mats.append(normalize_member(sims, bank_sims, tau))
         ws.append(w)
