@@ -1,0 +1,10 @@
+# Môi trường riêng cho cir/private: transformers mới cần huggingface-hub 2.x, trong khi pyproject.toml giữ huggingface-hub <2.0
+torch>=2.6
+transformers>=5.2.0
+accelerate>=1.0.0
+safetensors
+numpy
+scipy
+pandas
+pillow
+peft>=0.14.0
