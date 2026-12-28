@@ -15,7 +15,7 @@ def main():
     ap.add_argument("--images", required=True, help="thư mục ảnh PinPoint")
     ap.add_argument("--embs", required=True, help="thư mục có zs/ và ft/ (embedding Stage 1)")
     ap.add_argument("--work", default="work"); ap.add_argument("--out", default="submission.zip")
-    ap.add_argument("--depth", type=int, default=100, choices=C.DEPTH_STEPS); ap.add_argument("--core-weight", type=float, default=C.W_CORE)
+    ap.add_argument("--depth", type=int, default=75, choices=C.DEPTH_STEPS); ap.add_argument("--core-weight", type=float, default=C.W_CORE)
     ap.add_argument("--core-top", type=int, default=C.CORE_M); ap.add_argument("--core-reps", type=int, default=C.CORE_REPS)
     ap.add_argument("--no-core", action="store_true"); ap.add_argument("--hours", type=float, default=0, help="dừng chấm sau số giờ này, 0 = không giới hạn")
     a = ap.parse_args(); C.CORE_M, C.CORE_REPS = a.core_top, a.core_reps; work = Path(a.work).resolve(); work.mkdir(parents=True, exist_ok=True); deadline = time.time() + a.hours * 3600 if a.hours else 0

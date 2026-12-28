@@ -1,6 +1,7 @@
 """Đo độ trễ mỗi câu và bộ nhớ GPU cao nhất của pipeline private, trên một GPU.
 
-Chọn ngẫu nhiên --n câu, chạy đúng các bước của bản 0.2708 (5 lượt encode, tìm kiếm, hai judge trên top 50, Core-Reranker trên top 20).
+Chọn ngẫu nhiên --n câu, chạy đúng các bước của bản 0.2753 (5 lượt encode, tìm kiếm, hai judge trên top 75, Core-Reranker trên top 30).
+File nộp chỉ có 50 ảnh mỗi câu nên thời gian mỗi cặp của judge được đo trên top 50 rồi nhân với 75.
 Không tính thời gian nạp model và tạo index. Ảnh ứng viên lấy từ file nộp (--submission), chỉ để đo thời gian, không tính điểm.
 In ra kết quả và ghi vào WORK/benchmark.json.
 """
@@ -18,7 +19,7 @@ from cir.private.workers import encode_zs_ft as Z
 QRY = {1: "Given a reference image and a modification request, retrieve images that satisfy the request.",
        2: "Given two reference images and a request that combines them, retrieve images that satisfy the request."}
 TXT = "Given a description of a target image, retrieve images that match it."
-AVG_PAIRS = 60      # số cặp trung bình mỗi câu của bản 0.2708 nhờ chia sẻ điểm giữa các câu cùng ý; không chia sẻ là 120
+AVG_PAIRS, MAX_PAIRS = 88, 180      # số cặp trung bình mỗi câu của bản 0.2753 nhờ chia sẻ điểm giữa các câu cùng ý; không chia sẻ là 180
 
 
 def read_candidates(path):
@@ -110,10 +111,10 @@ def main():
     top = np.array([[pos[x] for x in cand[i][:50]] for i in s.input_id.astype(str)]); img = lambda x: str(Path(a.images) / f"{sig(x)}.jpg")
     rows = [{"refs": [x for x in (r.reference_image_id, r.reference_image_id_2) if x], "text": str(r.instruction)} for r in s.itertuples()]
     res = {"gpu": torch.cuda.get_device_name(0), "dtype": "fp16", "n_queries": a.n, "stage1": stage1(rows, img, len(g))}
-    for name, k in (("rrA", 50), ("rrB", 50), ("core", 20)):
+    for name, k in (("rrA", 50), ("rrB", 50), ("core", 30)):
         res[name] = judge(name, k, work / "bench_queries.csv", top, a, work); print(name, res[name], flush=True)
-    full = sum(res[n]["ms_per_pair"] * k for n, k in (("rrA", 50), ("rrB", 50), ("core", 20))) / 1000; s1 = (res["stage1"]["encode_ms"] + res["stage1"]["search_ms"]) / 1000
-    res["latency_no_sharing_s"] = s1 + full; res["latency_average_with_sharing_s"] = s1 + full * AVG_PAIRS / 120
+    full = sum(res[n]["ms_per_pair"] * k for n, k in (("rrA", 75), ("rrB", 75), ("core", 30))) / 1000; s1 = (res["stage1"]["encode_ms"] + res["stage1"]["search_ms"]) / 1000
+    res["latency_no_sharing_s"] = s1 + full; res["latency_average_with_sharing_s"] = s1 + full * AVG_PAIRS / MAX_PAIRS
     res["peak_gb"] = max(res["stage1"]["peak_gb"], *(res[n]["peak_gb"] for n in ("rrA", "rrB", "core")))
     (work / "benchmark.json").write_text(json.dumps(res, indent=2)); print(json.dumps(res, indent=2))
 
