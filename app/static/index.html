@@ -19,6 +19,9 @@
   header .tag { font-size: 12px; color: var(--muted); }
   header .mock { margin-left: auto; font-size: 12px; background: #fff7e6; color: #8a5a00; border: 1px solid #f5d9a6; padding: 3px 8px; border-radius: 999px; }
 
+  header .mock.live { background: #e8f7f0; color: var(--good); border-color: #b5e2cf; }
+  header .mock.off { background: #fdecea; color: var(--bad); border-color: #f3c1bb; }
+
   .layout { display: grid; grid-template-columns: 290px 1fr; gap: 16px; padding: 16px; align-items: start; }
   @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
 
@@ -105,6 +108,15 @@
   .res .score { display: flex; justify-content: space-between; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .res .refine { position: absolute; left: 8px; right: 8px; bottom: 58px; opacity: 0; transition: opacity .15s; font-size: 12px; padding: 6px; }
   .res:hover .refine, .res:focus-within .refine { opacity: 1; }
+  .res .refine { white-space: nowrap; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .step { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .step.ok { color: var(--good); border-color: #b5e2cf; background: #e8f7f0; }
+  .step.now { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .rewrites { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+  .rewrites b { color: var(--ink); font-weight: 600; }
+  .balance { max-width: 420px; }
+  .balance .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
   .empty { text-align: center; color: var(--muted); padding: 48px 12px; font-size: 14px; }
   .loading .grid { opacity: .4; pointer-events: none; }
 
@@ -123,7 +135,7 @@
 <header>
   <h1>CIR Studio</h1>
   <span class="tag">Composed Image Retrieval · CS419</span>
-  <span class="mock" title="No model is connected; all results are generated sample data">Mockup · sample data</span>
+  <span class="mock" id="mode">Connecting…</span>
 </header>
 
 <div class="layout">
@@ -133,21 +145,14 @@
       <h2 id="cp-title">Configuration</h2>
 
       <div class="field">
-        <div class="label"><label for="gallery">Gallery</label><button class="plus" id="dsUpload" type="button" aria-label="Upload your own dataset (.zip)" title="Upload your own dataset (.zip)">+</button></div>
-        <select id="gallery">
-          <option value="cirr">CIRR · test1 (2,315 images)</option>
-          <option value="pinpoint">PinPoint (109,598 images)</option>
-        </select>
-        <input type="file" id="dsInput" accept=".zip" hidden>
-        <div class="hint" id="dsStatus" aria-live="polite"></div>
+        <div class="label">Gallery</div>
+        <div class="hint" id="galleryText">PinPoint</div>
       </div>
 
       <div class="field">
-        <div class="label"><label for="variant">Model</label><button class="plus" id="modelUpload" type="button" aria-label="Add your own model checkpoint" title="Add your own model checkpoint">+</button></div>
-        <select id="variant"></select>
-        <input type="file" id="modelInput" hidden>
-        <div class="hint" id="variantDesc"></div>
-        <div class="budget" id="budget"><div></div></div>
+        <div class="label">Model</div>
+        <div class="hint">Qwen3-VL-Embedding-2B (four signals) + BGE-VL-large, two yes/no judges</div>
+        <div class="budget" id="budget" hidden><div></div></div>
         <div class="hint" id="budgetText"></div>
       </div>
 
@@ -158,24 +163,32 @@
       </div>
 
       <div class="field">
+        <label class="switch">Rewrite my request <input type="checkbox" id="paraphrase" checked></label>
+        <div class="hint">The model writes 3 rewordings and averages them with yours</div>
+      </div>
+
+      <div class="field">
         <label class="switch">Re-ranking <input type="checkbox" id="rerank" checked></label>
         <div class="sub" id="rerankOpts">
           <div class="field">
-            <label for="lambda">Fusion λ <span class="val" id="lambdaVal">0.75</span></label>
-            <input type="range" id="lambda" min="0" max="1" step="0.05" value="0.75">
-            <div class="hint">0 = first-stage score only, 1 = reranker only</div>
+            <label for="weight">Judge weight <span class="val" id="weightVal">0.65</span></label>
+            <input type="range" id="weight" min="0" max="1" step="0.05" value="0.65">
+            <div class="hint">0 = first stage only, 1 = judges only</div>
           </div>
           <div class="field">
-            <label for="cands">Candidates to rerank <span class="val" id="candsVal">100</span></label>
-            <input type="range" id="cands" min="50" max="500" step="50" value="100">
+            <label for="cands">Images to re-rank <span class="val" id="candsVal">15</span></label>
+            <input type="range" id="cands" min="5" max="30" step="5" value="15">
+            <div class="hint">More images take longer</div>
+          </div>
+          <div class="field" id="coreField">
+            <label class="switch">Third judge on top 10 <input type="checkbox" id="core"></label>
+            <div class="hint">Core-Reranker-2B, slower</div>
           </div>
         </div>
       </div>
 
       <div class="field">
-        <label for="tau">QB-Norm τ <span class="val" id="tauVal">off</span></label>
-        <input type="range" id="tau" min="0" max="2" step="0.1" value="0">
-        <div class="hint">Hubness correction; 0 disables it</div>
+        <label class="switch">Hide copies of my image <input type="checkbox" id="hideCopies" checked></label>
       </div>
 
       <button class="btn ghost" id="resetCfg" type="button">Reset to defaults</button>
@@ -194,10 +207,14 @@
             <button class="btn ghost" type="button" id="closeDlg" aria-label="Close">✕</button></div>
           <div class="drop" id="drop" role="button" tabindex="0" aria-label="Browse for reference images">
             <strong>Drop reference images here</strong>
-            <span>or click to browse · paste with Ctrl+V · one or more images</span>
+            <span>or click to browse · paste with Ctrl+V · up to 2 images</span>
           </div>
         </div></dialog>
         <input type="file" id="imgInput" accept="image/*" multiple hidden>
+        <div class="balance" id="balanceBox" hidden>
+          <input type="range" id="balance" min="-1" max="1" step="0.25" value="0" aria-label="Which reference image matters more">
+          <div class="ends"><span>Closer to #1</span><span>Equal</span><span>Closer to #2</span></div>
+        </div>
         <form class="querybar" id="queryForm">
           <input type="text" id="query" placeholder="Describe the change, e.g. “make the dog black and put it on a beach”" aria-label="Modification text" autocomplete="off">
           <button class="btn primary" id="searchBtn" type="submit">Search</button>
@@ -219,6 +236,8 @@
           <button class="btn" id="exportJson" type="button" disabled>Export JSON</button>
         </div>
       </div>
+      <div class="steps" id="steps" style="margin-bottom:12px"></div>
+      <p class="rewrites" id="rewrites" hidden></p>
       <div id="grid" class="grid"></div>
       <div id="empty" class="empty">Add a reference image and/or a modification text, then press <b>Search</b>.</div>
     </div>
@@ -233,139 +252,81 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-// ---------- sample data (replace with real API responses later) ----------
-const BUDGET_B = 4.0;
-const VARIANTS = [
-  { id: "B", name: "Ensemble B · SigLIP1", desc: "P1 GME + P2 + P4 SigLIP1", params: 2.86, rerankParams: 0.913 },
-  { id: "A", name: "Ensemble A · SigLIP2", desc: "P1 GME + P2 + P4 SigLIP2", params: 2.90, rerankParams: 0.913 },
-  { id: "C", name: "Ensemble C · + BGE-VL", desc: "B + P3 BGE-VL", params: 3.10, rerankParams: 0.913 },
-  { id: "P4", name: "Single · P4 SigLIP", desc: "Fastest, lowest memory", params: 0.913, rerankParams: 0.913 },
-];
-const DEFAULTS = { gallery: "cirr", variant: "B", topk: 10, rerank: true, lambda: 0.75, cands: 100, tau: 0 };
+const MAX_REFS = 2;
+const DEFAULTS = { topk: 10, rerank: true, weight: 0.65, cands: 15, paraphrase: true, core: false, hideCopies: true };
 const EXAMPLES = [
-  "make the dog black and put it on a beach",
-  "same shirt but with vertical stripes",
-  "show two of them on a wooden table",
-  "change the season to winter",
+  "same style but in dark blue",
+  "same item, shown in an outdoor scene",
+  "a smaller version made of wood",
 ];
 
 const $ = id => document.getElementById(id);
-const state = { refs: [], last: null, history: [], customGallery: null };
-
-// Placeholder thumbnail: deterministic colourful SVG for a given id.
-function thumb(id) {
-  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const hue = h % 360, hue2 = (hue + 40 + (h >> 8) % 80) % 360;
-  const cx = 30 + (h >> 4) % 40, cy = 30 + (h >> 10) % 40, r = 14 + (h >> 14) % 18;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
-    <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${hue},60%,70%)'/><stop offset='1' stop-color='hsl(${hue2},55%,45%)'/></linearGradient></defs>
-    <rect width='100' height='100' fill='url(#g)'/><circle cx='${cx}' cy='${cy}' r='${r}' fill='hsla(${hue2},80%,92%,.75)'/>
-    <rect x='${(h >> 6) % 50}' y='62' width='${30 + (h >> 12) % 40}' height='22' rx='4' fill='hsla(${hue},40%,25%,.5)'/></svg>`;
-  return "data:image/svg+xml," + encodeURIComponent(svg);
+const state = { refs: [], last: null, history: [], run: 0 };
+const SESSION = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+const thumb = (id, w = 320) => `/img/${encodeURIComponent(id)}?w=${w}`;
+async function api(path, opt) {
+  const r = await fetch(path, opt);
+  if (!r.ok) { let m = "Request failed (" + r.status + ")"; try { const d = (await r.json()).detail; if (typeof d === "string") m = d; } catch {} throw new Error(m); }
+  return r.json();
 }
-function galleryId(gallery, n) {
-  if (gallery === "pinpoint") return String(100000 + (n * 7919) % 109598);
-  if (gallery === "cirr") return `test1-${(n * 37) % 2315}-${n % 3}-img${n % 2}`;
-  return `${state.customGallery?.name || "custom"}/${String(n % 9999).padStart(5, "0")}.jpg`;
-}
-function seed(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296); }
-
-// Mock search: fake ranking + fake timing. The real backend will replace this one function.
-function mockSearch(q) {
-  const rnd = seed(q.text + q.refs.length + q.gallery + q.variant);
-  const pool = Math.max(q.topk, q.rerank ? q.cands : q.topk);
-  let items = Array.from({ length: pool }, (_, i) => {
-    const id = galleryId(q.gallery, Math.floor(rnd() * 1e6));
-    return { id, first: 0.92 - i * (0.5 / pool) - rnd() * 0.02, firstRank: i + 1 };
-  });
-  if (q.rerank) {
-    items.forEach(it => { it.rer = Math.min(0.99, it.first + (rnd() - 0.5) * 0.25); it.score = (1 - q.lambda) * it.first + q.lambda * it.rer; });
-    items.sort((a, b) => b.score - a.score);
-  } else items.forEach(it => it.score = it.first);
-  items = items.slice(0, q.topk).map((it, i) => ({ ...it, rank: i + 1 }));
-  const v = VARIANTS.find(v => v.id === q.variant);
-  const enc = 40 + v.params * 18 + q.refs.length * 12, srch = q.gallery === "pinpoint" ? 22 : 4, rr = q.rerank ? q.cands * 1.6 : 0;
-  return { items, timing: { encode: enc, search: srch, rerank: rr, total: enc + srch + rr }, memGB: 2 + v.params * 2.1 + (q.rerank ? 1.9 : 0) };
+async function loadStatus() {
+  const el = $("mode");
+  try {
+    const s = await api("/api/status");
+    el.textContent = s.mode === "live" ? `Live · ${s.gpu}` : "Sample data · no model connected";
+    el.className = "mock" + (s.mode === "live" ? " live" : "");
+    $("galleryText").textContent = s.mode === "live" ? `PinPoint · ${s.gallery.toLocaleString()} images` : `${s.gallery} sample images`;
+    $("coreField").hidden = !s.core;
+    $("budget").hidden = !s.params_b;
+    if (s.params_b) { $("budget").firstElementChild.style.width = s.params_b / 4 * 100 + "%"; $("budgetText").textContent = `${s.params_b.toFixed(2)}B of the 4B parameter limit (shared backbone)`; }
+  } catch { el.textContent = "Server offline"; el.className = "mock off"; }
 }
 
 // ---------- control panel ----------
-function renderVariants() {
-  $("variant").innerHTML = VARIANTS.map(v => `<option value="${v.id}">${v.name} · ${v.params.toFixed(2)}B</option>`).join("");
-}
-function totalParams() {
-  const v = VARIANTS.find(v => v.id === cfg().variant);
-  return v.params + (cfg().rerank ? v.rerankParams : 0);
-}
 function cfg() {
-  return {
-    gallery: $("gallery").value, variant: $("variant").value,
-    topk: +$("topk").value, rerank: $("rerank").checked, lambda: +$("lambda").value, cands: +$("cands").value, tau: +$("tau").value,
-  };
+  return { topk: +$("topk").value, rerank: $("rerank").checked, weight: +$("weight").value, cands: +$("cands").value,
+    paraphrase: $("paraphrase").checked, core: $("core").checked, hideCopies: $("hideCopies").checked };
 }
 function setCfg(c) {
-  $("gallery").value = c.gallery; $("variant").value = c.variant;
-  $("topk").value = c.topk; $("rerank").checked = c.rerank; $("lambda").value = c.lambda; $("cands").value = c.cands; $("tau").value = c.tau;
+  $("topk").value = c.topk; $("weight").value = c.weight; $("cands").value = c.cands;
+  for (const k of ["rerank", "paraphrase", "core", "hideCopies"]) $(k).checked = c[k];
   syncCfg();
 }
 function syncCfg() {
   const c = cfg();
-  $("topkVal").textContent = c.topk; $("lambdaVal").textContent = c.lambda.toFixed(2);
-  $("candsVal").textContent = c.cands; $("tauVal").textContent = c.tau ? c.tau.toFixed(1) : "off";
+  $("topkVal").textContent = c.topk; $("weightVal").textContent = c.weight.toFixed(2); $("candsVal").textContent = c.cands;
   $("rerankOpts").hidden = !c.rerank;
   document.querySelectorAll("#topkPresets button").forEach(b => b.classList.toggle("on", +b.textContent === c.topk));
-  $("variantDesc").textContent = VARIANTS.find(v => v.id === c.variant).desc;
-  const p = totalParams(), over = p > BUDGET_B;
-  $("budget").classList.toggle("over", over);
-  $("budget").firstElementChild.style.width = Math.min(100, p / BUDGET_B * 100) + "%";
-  $("budgetText").textContent = `${p.toFixed(2)}B / ${BUDGET_B}B parameter budget${c.rerank ? " (incl. reranker)" : ""}${over ? " · over budget" : ""}`;
+  if (state.last) renderResults();   // Top-K only changes how many results are shown
 }
 $("topkPresets").innerHTML = [1, 5, 10, 25, 50].map(k => `<button type="button">${k}</button>`).join("");
 $("topkPresets").onclick = e => { if (e.target.tagName === "BUTTON") { $("topk").value = e.target.textContent; syncCfg(); } };
 document.querySelector(".side").addEventListener("input", syncCfg);
 $("resetCfg").onclick = () => setCfg(DEFAULTS);
 
-// custom dataset upload (mock: pretend to index)
-$("dsUpload").onclick = () => $("dsInput").click();
-$("dsInput").onchange = () => {
-  const f = $("dsInput").files[0]; if (!f) return;
-  const name = f.name.replace(/\.zip$/i, "");
-  state.customGallery = { name };
-  let opt = $("gallery").querySelector("option[value=custom]");
-  if (!opt) { opt = new Option("", "custom"); $("gallery").add(opt); }
-  opt.textContent = `${name} (indexing…)`; $("gallery").value = "custom";
-  let pct = 0; $("dsStatus").textContent = "Encoding gallery… 0%";
-  const t = setInterval(() => {
-    pct += 20; $("dsStatus").textContent = `Encoding gallery… ${pct}%`;
-    if (pct >= 100) { clearInterval(t); opt.textContent = `${name} (custom)`; $("dsStatus").textContent = `Indexed “${f.name}” (sample: ${(f.size / 1e6).toFixed(1)} MB).`; }
-  }, 300);
-  $("dsInput").value = "";
-};
-
-// custom model upload (mock: register a checkpoint as a new option)
-$("modelUpload").onclick = () => $("modelInput").click();
-$("modelInput").onchange = () => {
-  const f = $("modelInput").files[0]; if (!f) return;
-  const id = "custom-" + VARIANTS.length, name = f.name.replace(/\.[^.]+$/, "");
-  VARIANTS.push({ id, name: `Custom · ${name}`, desc: `Uploaded checkpoint (${(f.size / 1e6).toFixed(1)} MB) · sample params`, params: 1.0, rerankParams: 0.913 });
-  const c = cfg(); renderVariants(); setCfg({ ...c, variant: id });
-  toast(`Loaded model “${f.name}”`); $("modelInput").value = "";
-};
-
 // ---------- reference images ----------
-function addFiles(files) {
-  const n = state.refs.length;
-  for (const f of files) if (f.type.startsWith("image/")) state.refs.push({ name: f.name || "pasted.png", url: URL.createObjectURL(f) });
-  if (state.refs.length > n) $("uploadDlg").close();
-  renderRefs();
+async function addFiles(files) {
+  const pics = [...files].filter(f => f && f.type.startsWith("image/"));
+  if (!pics.length) return;
+  const room = MAX_REFS - state.refs.length;
+  if (pics.length > room) toast(`At most ${MAX_REFS} reference images`);
+  if ($("uploadDlg").open) $("uploadDlg").close();
+  for (const f of pics.slice(0, room)) {
+    const r = { name: f.name || "pasted.png", url: URL.createObjectURL(f) }; state.refs.push(r); renderRefs();
+    r.ready = api("/api/refs", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }).then(x => { r.upload = x.id; })
+      .catch(e => { toast(e.message); state.refs = state.refs.filter(x => x !== r); renderRefs(); });
+  }
 }
 function renderRefs() {
   document.querySelectorAll("#refs .ref").forEach(n => n.remove());
   state.refs.forEach((r, i) => {
     const d = document.createElement("div"); d.className = "ref";
     d.innerHTML = `<img src="${r.url}" alt="Reference image ${i + 1}"><span class="badge">#${i + 1}</span><button type="button" aria-label="Remove reference ${i + 1}">×</button>`;
-    d.querySelector("button").onclick = () => { state.refs.splice(i, 1); renderRefs(); };
+    d.querySelector("button").onclick = () => { state.refs = state.refs.filter(x => x !== r); renderRefs(); };
     $("refs").append(d);
   });
+  $("addImg").disabled = state.refs.length >= MAX_REFS;
+  $("balanceBox").hidden = state.refs.length !== 2; if (state.refs.length !== 2) $("balance").value = 0;
 }
 const drop = $("drop");
 $("addImg").onclick = () => { $("uploadDlg").showModal(); drop.focus(); };
@@ -383,49 +344,74 @@ $("examples").insertAdjacentHTML("beforeend", EXAMPLES.map(t => `<button type="b
 $("examples").onclick = e => { if (e.target.tagName === "BUTTON") { $("query").value = e.target.textContent; $("query").focus(); } };
 
 // ---------- search + results ----------
-function runSearch(q) {
-  if (!q.text && !q.refs.length) { toast("Add a reference image or a modification text first."); return; }
-  $("results").classList.add("loading"); $("searchBtn").disabled = true; $("searchBtn").textContent = "Searching…";
-  const res = mockSearch(q);
-  setTimeout(() => {   // simulate network/model latency
-    $("results").classList.remove("loading"); $("searchBtn").disabled = false; $("searchBtn").textContent = "Search";
-    state.last = { q, res };
-    showTab("results");
-    renderResults();
-    addHistory(q);
-  }, Math.min(900, res.timing.total));
+async function runSearch(q, keep = true) {
+  if (!q.text && !q.refs.length) { toast("Add a reference image or a description first."); return; }
+  const run = ++state.run, busy = on => { $("results").classList.toggle("loading", on); $("searchBtn").textContent = on ? "Searching…" : "Search"; };
+  busy(true); showTab("results");
+  try {
+    await Promise.all(q.refs.map(r => r.ready));
+    if (run !== state.run) return;
+    if (q.refs.some(r => !r.upload && !r.gallery)) throw new Error("A reference image could not be uploaded");
+    let res = await api("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      text: q.text, refs: q.refs.map(r => r.gallery ? { gallery: r.gallery } : { upload: r.upload }), session: SESSION, rerank: q.rerank, cands: q.cands,
+      weight: q.weight, paraphrase: q.paraphrase, core: q.core, hide_copies: q.hideCopies, balance: q.balance }) });
+    if (run !== state.run) return;
+    busy(false); state.last = { q, res }; renderResults(); if (keep) addHistory(q);
+    let fails = 0;
+    while (!res.done) {
+      await new Promise(r => setTimeout(r, 400));
+      if (run !== state.run) return;
+      try { res = await api("/api/jobs/" + res.id); fails = 0; } catch (e) { if (++fails > 5) throw e; continue; }
+      if (run !== state.run) return;
+      const redraw = res.version !== state.last.res.version; state.last.res = res; if (redraw) renderResults(); else renderBar();
+    }
+    renderBar(); if (res.error) toast(res.error);
+  } catch (e) { if (run === state.run) { toast(e.message); loadStatus(); } }
+  finally { if (run === state.run) busy(false); }
+}
+const STEPS = [["stage1", "First results", "Searching"], ["paraphrase", "Rewordings added", "Rewording"], ["judges", "Re-ranked", "Re-ranking"], ["core", "Third judge", "Third judge"]];
+const sec = ms => ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms.toFixed(0) + " ms";
+function renderBar() {
+  const { q, res } = state.last, t = res.ms, full = q.text && q.refs.length;
+  const want = { stage1: true, paraphrase: q.paraphrase && q.text, judges: q.rerank && full, core: q.rerank && q.core && full };
+  $("steps").innerHTML = STEPS.filter(([k]) => want[k]).map(([k, label, doing]) => {
+    const ok = res.phases.includes(k), now = res.doing === k, p = now && res.progress[1] && k !== "paraphrase" ? ` ${res.progress[0]}/${res.progress[1]}` : "";
+    return `<span class="step ${ok ? "ok" : now ? "now" : ""}">${ok ? "✓ " + label : now ? doing + "…" + p : label}</span>`;
+  }).join("");
+  const s1 = (t.encode || 0) + (t.copies || 0) + (t.search || 0);
+  $("stats").innerHTML = [`<b>${Math.min(q.topk, res.items.length)}</b> results`, `first results <b>${sec(s1)}</b>`,
+    t.paraphrase && `rewording <b>${sec(t.paraphrase)}</b>`, t.judges && `re-ranking <b>${sec(t.judges)}</b>`, t.core && `third judge <b>${sec(t.core)}</b>`,
+    res.memory_gb.length && `peak GPU memory <b>${res.memory_gb.map(x => x.toFixed(1)).join(" + ")} GB</b>`,
+    res.hidden && `${res.hidden} ${res.hidden === 1 ? "copy" : "copies"} hidden`].filter(Boolean).map(s => `<span class="stat">${s}</span>`).join("");
+  $("rewrites").hidden = !res.rewrites.length;
+  $("rewrites").innerHTML = "<b>Also searched for:</b> " + res.rewrites.map(escapeHtml).join(" · ");
 }
 function renderResults() {
-  const { q, res } = state.last;
-  const t = res.timing, v = VARIANTS.find(v => v.id === q.variant);
-  $("stats").innerHTML = [
-    `<b>${res.items.length}</b> results`, `latency <b>${t.total.toFixed(0)} ms</b>`,
-    `encode ${t.encode.toFixed(0)} · search ${t.search.toFixed(0)}${q.rerank ? ` · rerank ${t.rerank.toFixed(0)}` : ""} ms`,
-    `peak mem <b>${res.memGB.toFixed(1)} GB</b>`, `${v.name.split(" · ")[0]} · ${totalParams().toFixed(2)}B`,
-  ].map(s => `<span class="stat">${s}</span>`).join("");
-  $("empty").hidden = res.items.length > 0;
-  $("grid").innerHTML = res.items.map((it, i) => {
-    const d = it.firstRank - it.rank;
-    const move = !q.rerank ? "" : d > 0 ? `<span class="move up" title="Was rank ${it.firstRank}">▲${d}</span>` : d < 0 ? `<span class="move down" title="Was rank ${it.firstRank}">▼${-d}</span>` : `<span class="move same">=</span>`;
-    return `<div class="res"><img src="${thumb(it.id)}" alt="Result ${it.rank}: ${it.id}" loading="lazy">
+  const { q, res } = state.last; q.topk = +$("topk").value; renderBar();
+  const items = res.items.slice(0, q.topk), moved = res.phases.length > 1;
+  $("empty").hidden = items.length > 0;
+  $("grid").innerHTML = items.map((it, i) => {
+    const d = it.firstRank === null ? null : it.firstRank - it.rank;
+    const move = !moved ? "" : d === null ? `<span class="move up" title="Not in the first results">new</span>` : d > 0 ? `<span class="move up" title="Was rank ${it.firstRank}">▲${d}</span>` : d < 0 ? `<span class="move down" title="Was rank ${it.firstRank}">▼${-d}</span>` : `<span class="move same">=</span>`;
+    return `<div class="res"><img src="${thumb(it.id)}" alt="Result ${it.rank}: ${escapeHtml(it.id)}" loading="lazy">
       <span class="rank">#${it.rank}</span>${move}
       <button class="btn refine" type="button" data-i="${i}">Use as reference ↺</button>
-      <div class="meta"><div class="id" title="${it.id}">${it.id}</div>
-        <div class="score"><span>score <b>${it.score.toFixed(3)}</b></span>${q.rerank ? `<span style="color:var(--muted)">1st ${it.first.toFixed(3)}</span>` : ""}</div></div></div>`;
+      <div class="meta"><div class="id" title="${escapeHtml(it.id)}">${escapeHtml(it.id)}</div>
+        <div class="score"><span title="${it.scored ? "Combined score after re-ranking" : "First-stage similarity"}">${it.scored ? "judged" : "similarity"} <b>${it.score.toFixed(2)}</b></span></div></div></div>`;
   }).join("");
   $("exportCsv").disabled = $("exportJson").disabled = false;
 }
 $("grid").onclick = e => {
   const b = e.target.closest(".refine"); if (!b) return;
   const it = state.last.res.items[+b.dataset.i];
-  state.refs = [{ name: it.id, url: thumb(it.id) }]; renderRefs();
+  state.refs = [{ name: it.id, url: thumb(it.id), gallery: it.id }]; renderRefs();
   $("query").value = ""; $("query").placeholder = "Describe the next change to this result…"; $("query").focus();
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(`Using ${it.id} as the new reference`);
 };
 $("queryForm").onsubmit = e => {
   e.preventDefault();
-  runSearch({ text: $("query").value.trim(), refs: state.refs.slice(), ...cfg(), time: new Date() });
+  runSearch({ text: $("query").value.trim(), refs: state.refs.slice(), balance: +$("balance").value, ...cfg(), time: new Date() });
 };
 
 // ---------- export (submission-style) ----------
@@ -433,12 +419,12 @@ function download(name, text, type) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
 $("exportCsv").onclick = () => {
-  const ids = JSON.stringify(state.last.res.items.map(i => i.id)).replaceAll('"', '""');
+  const ids = JSON.stringify(state.last.res.items.slice(0, 50).map(i => i.id)).replaceAll('"', '""');
   download("submission.csv", `input_id,image_ids\ndemo-query-1,"${ids}"\n`, "text/csv");
 };
 $("exportJson").onclick = () => {
   const { q, res } = state.last;
-  download("results.json", JSON.stringify({ query: q.text, references: q.refs.map(r => r.name), config: { ...q, refs: undefined, time: undefined }, results: res.items }, null, 2), "application/json");
+  download("results.json", JSON.stringify({ query: q.text, references: q.refs.map(r => r.name), config: { ...q, refs: undefined, time: undefined }, rewrites: res.rewrites, timing_ms: res.ms, results: res.items }, null, 2), "application/json");
 };
 
 // ---------- history ----------
@@ -450,16 +436,16 @@ function renderHistory() {
   if (!state.history.length) { $("histList").innerHTML = `<div class="hint">No queries yet.</div>`; return; }
   $("histList").innerHTML = state.history.map((h, i) => `
     <button class="hist" type="button" data-i="${i}">
-      <img src="${h.refs[0]?.url || thumb("text-only")}" alt="">
+      <img src="${h.refs[0]?.url || "data:,"}" alt="">
       <div><div class="t">${h.text ? escapeHtml(h.text) : "<i>image only</i>"}</div>
-      <div class="m">${h.refs.length} img · K=${h.topk} · ${h.variant}${h.rerank ? " · rerank" : ""} · ${h.time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div>
+      <div class="m">${h.refs.length} img · K=${h.topk}${h.rerank ? " · rerank" : ""} · ${h.time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div>
     </button>`).join("");
 }
 $("histList").onclick = e => {
   const b = e.target.closest(".hist"); if (!b) return;
   const h = state.history[+b.dataset.i];
-  state.refs = h.refs.slice(); renderRefs(); $("query").value = h.text; setCfg(h);
-  runSearch({ ...h, refs: h.refs.slice(), time: new Date() });
+  state.refs = h.refs.slice(); renderRefs(); $("query").value = h.text; $("balance").value = h.balance; setCfg(h);
+  runSearch({ ...h, refs: h.refs.slice() }, false);
 };
 $("clearHist").onclick = () => { state.history = []; renderHistory(); };
 
@@ -474,7 +460,7 @@ $("tabHistory").onclick = () => showTab("history");
 function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 let toastT; function toast(msg) { $("toast").textContent = msg; $("toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 2200); }
 
-renderVariants(); setCfg(DEFAULTS);
+setCfg(DEFAULTS); loadStatus();
 </script>
 </body>
 </html>
