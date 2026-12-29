@@ -128,9 +128,10 @@ Hệ thống này khác bản nộp private. Điểm trên Codabench: R@1 0.6594
 | 3 | P3: BGE-VL-large fine-tune + combiner | nhánh `exp/p3-bge-ip2p` (`configs/bge_vl_p3.yaml`, `scripts/export_p3_outputs.py`) |
 | 4 | Ghép P5 + P4, được 0.7439 | cell 6 của notebook 01 |
 | 5 | Train và chạy RR-144 | `notebooks/02_train_rr144.ipynb` |
-| 6 | Train RR-224, ghép P5 + P4 + P3 với hai reranker | **không còn lưu notebook** |
+| 6 | Train RR-224 | bản dựng lại: `notebooks/reconstructed/train_rr224.ipynb` |
+| 7 | Ghép P5 + P4 + P3 với hai reranker, xuất file nộp | bản dựng lại: `notebooks/reconstructed/ensemble_3arch_v1v2.ipynb` |
 
-**Chưa tái tạo được trọn vẹn từ repo này:** nhóm chỉ còn checkpoint RR-224 và file nộp. Cách chạy suy luận với cả hai reranker (trên PinPoint) có trong `notebooks/07_dual_rerank.ipynb`; thiết lập train RR-224 được ghi trong `supplementary.pdf`.
+**Lưu ý về bước 6 và 7:** notebook gốc không còn. Hai file trên được viết lại ngày 29/12/2026 từ mô tả và checkpoint, **chưa chạy với dữ liệu thật**, nên không đảm bảo ra đúng 0.7921. Cấu hình LoRA của RR-224 đã đối chiếu khớp với checkpoint; learning rate và thứ tự mẫu thì không kiểm chứng được. Notebook ghép Stage 1 (P5 + P4 + P3, 3.70B) không còn. Cách chạy suy luận gốc với cả hai reranker trên PinPoint có trong `notebooks/07_dual_rerank.ipynb`.
 
 Trong bản nộp dạng zip, hai nhánh trên nằm ở `public_test_branches/`.
 
