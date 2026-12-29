@@ -1,6 +1,6 @@
 # Pipeline PinPoint (private test)
 
-Bản tốt nhất đã nộp: **0.2753** (dòng T trong report), 2.903B tham số.
+Bản tốt nhất đã nộp: **0.2766** (dòng U trong report), 2.903B tham số.
 
 1. **Stage 1** (`cir/private/stage1.py`): trộn 5 điểm tương đồng từ Qwen3-VL-Embedding-2B (official, plain, fine-tuned, chỉ chữ) và BGE-VL-large.
 2. **Stage 2** (`cir/private/rerank.py`): Qwen3-VL-Reranker-2B và Qwen3-VL-2B-Instruct chấm yes/no. Ngoài top 15, mỗi nhóm câu cùng ý chỉ chấm một lần cho mỗi ảnh.
@@ -24,14 +24,14 @@ Không dùng chung `.venv` cũ: `pyproject.toml` giữ `huggingface-hub <2.0`, c
 | `--images` | (Kaggle: `ldthinhder/pinpoint-cir-cs419`) ảnh PinPoint, tên `<mã ảnh>.jpg` |
 | `--embs` | `zs/` (plain) và `ft/` (fine-tuned): `chunks_gallery/chunk_*.npy` và embedding của câu |
 
-## Tái tạo bản 0.2753
+## Tái tạo bản 0.2766
 
 ```bash
 .venv-private/bin/python scripts/predict_private.py --data DATA --images IMAGES --embs EMBS --work work \
-  --depth 75 --core-top 30 --core-reps 2 --core-weight 0.35 --out submission.zip
+  --depth 100 --core-top 30 --core-reps 2 --core-weight 0.35 --out submission.zip
 ```
 
-Các cờ trên cũng là giá trị mặc định. Bản 0.2708 (dòng Q) dùng `--depth 50 --core-top 20 --core-reps 1 --core-weight 0.2166667`. Thêm `--hours 10.5` để dừng trước khi hết phiên Kaggle, chạy lại đúng lệnh để tiếp tục.
+Các cờ trên cũng là giá trị mặc định. Bản 0.2753 (dòng T) dùng `--depth 75`, các cờ khác giữ nguyên. Bản 0.2708 (dòng Q) dùng `--depth 50 --core-top 20 --core-reps 1 --core-weight 0.2166667`. Thêm `--hours 10.5` để dừng trước khi hết phiên Kaggle, chạy lại đúng lệnh để tiếp tục.
 
 ## Tạo các file đầu vào
 
@@ -47,7 +47,7 @@ Thêm `--check` để so với file gốc. `para_neighbors.npz` của bản đã
 
 ## Notebook gốc
 
-Đánh số theo thứ tự thời gian. Cột cuối cho biết kết quả có dùng trong bản 0.2753 không.
+Đánh số theo thứ tự thời gian. Cột cuối cho biết kết quả có dùng trong bản 0.2766 không.
 
 | Notebook | Ngày | Nội dung | Dùng |
 |---|---|---|---|
@@ -66,9 +66,9 @@ Thêm `--check` để so với file gốc. `para_neighbors.npz` của bản đã
 | 13_stage1_bge_vl | 23/12 | Nhánh BGE-VL-large | có |
 | 14_target_captions | 26/12 | Sinh mô tả ảnh đích (làm giảm điểm) | |
 | 15_judge_depth_25_50 | 26/12 | Hai judge chấm đến top 50 | có |
-| 16_judge_depth_75_100 | 27/12 | Hai judge chấm đến top 75, 100 | có (top 75) |
+| 16_judge_depth_75_100 | 27/12 | Hai judge chấm đến top 75, 100 | có |
 | 17_core_reranker | 27/12 | Core-Reranker và hai judge phụ | có |
-| 18_merge | 28/12 | Ghép top 75 với Core-Reranker trên top 30 | có |
+| 18_merge | 28-29/12 | Ghép top 75 rồi top 100 với Core-Reranker trên top 30 | có |
 | 19_benchmark | | Đo độ trễ và bộ nhớ | |
 
 Không còn lưu: log train của notebook 03, và notebook chạy hai judge lần đầu ở top 15 (bản 0.2621). Phần chấm top 15 đã có trong `cir/private/rerank.py`.

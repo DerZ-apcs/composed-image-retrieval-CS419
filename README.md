@@ -11,14 +11,14 @@ Hệ thống **Composed Image Retrieval (CIR)** cho đồ án môn **CS419 - Int
 
 ---
 
-## Bản nộp cuối (private test PinPoint: 0.2753)
+## Bản nộp cuối (private test PinPoint: 0.2766)
 
 Tổng 2.903B tham số: ba reranker dùng chung backbone Qwen3-VL-Embedding-2B, mỗi model chỉ thêm phần chênh lệch hạng thấp. Code ở `cir/private/`. Chi tiết từng bước, cách tạo file đầu vào và danh sách notebook: [`PRIVATE_PIPELINE.md`](PRIVATE_PIPELINE.md).
 
 ```bash
 python -m venv .venv-private && .venv-private/bin/pip install -r requirements-private.txt
 .venv-private/bin/python scripts/predict_private.py --data DATA --images IMAGES --embs EMBS --work work \
-  --depth 75 --core-top 30 --core-reps 2 --core-weight 0.35 --out submission.zip
+  --depth 100 --core-top 30 --core-reps 2 --core-weight 0.35 --out submission.zip
 ```
 
 Các mục 1 đến 3.5 bên dưới là hệ thống giai đoạn đầu trên CIRR, không dùng trong bản nộp cuối.
@@ -128,7 +128,7 @@ Cấu hình hiện tại (`configs/ensemble.yaml`, **1.77B params <= 4B**, chạ
 │   ├── index/                        # NumpyIndex (exact cosine search + persistence)
 │   ├── rerank/                       # Stage-2 rerankers (BLIP-2 ITC/ITM)
 │   ├── eval/                         # mAP@K, Recall@K, SystemProfiler (<= 4B check), Codabench export
-│   ├── private/                      # Bản nộp cuối trên PinPoint (0.2753)
+│   ├── private/                      # Bản nộp cuối trên PinPoint (0.2766)
 │   └── pipeline.py                   # End-to-end CIRPipeline
 ├── notebooks/                        # Notebook Kaggle/Colab gốc, đánh số theo thời gian
 ├── scripts/                          # CLI: predict_private, benchmark_private, build_para_neighbors, build_index, evaluate, ...

@@ -17,7 +17,7 @@ W_JUDGE, W_JUDGE_MULTI = 0.65, 0.5             # trọng số judge với câu 1
 SMOOTH = 0.5                                   # làm mượt điểm giữa các cách diễn đạt
 
 # Stage 3: Core-Reranker chấm lại các ảnh đầu
-CORE_M, CORE_REPS, W_CORE = 30, 2, 0.35      # bản 0.2753
+CORE_M, CORE_REPS, W_CORE = 30, 2, 0.35      # bản 0.2766
 
 # Số tham số (M) của các thành phần không tự đếm được từ file delta
 LORA_STAGE1, BGE_PARAMS, LIMIT = 17_432_576, 427_616_513, 4e9
