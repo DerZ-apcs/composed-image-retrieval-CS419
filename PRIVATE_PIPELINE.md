@@ -69,7 +69,8 @@ Thêm `--check` để so với file gốc. `para_neighbors.npz` của bản đã
 | 16_judge_depth_75_100 | 27/12 | Hai judge chấm đến top 75, 100 | có |
 | 17_core_reranker | 27/12 | Core-Reranker và hai judge phụ | có |
 | 18_merge | 28-29/12 | Ghép top 75 rồi top 100 với Core-Reranker trên top 30 | có |
-| 19_benchmark | | Đo độ trễ và bộ nhớ | |
+| 19_benchmark | 29/12 | Đo độ trễ và bộ nhớ | |
+| 20_examples | 29/12 | Vẽ 40 ví dụ ngẫu nhiên của bản 0.2766 | |
 
 Không còn lưu: log train của notebook 03, và notebook chạy hai judge lần đầu ở top 15 (bản 0.2621). Phần chấm top 15 đã có trong `cir/private/rerank.py`.
 
@@ -80,6 +81,8 @@ Không còn lưu: log train của notebook 03, và notebook chạy hai judge l�
 ```
 
 Trên Kaggle: `notebooks/19_benchmark.ipynb`.
+
+Kết quả đo ngày 29/12 (một Tesla T4, fp16, 30 câu ngẫu nhiên, không tính nạp model): trung bình khoảng 39 giây/câu nhờ chia sẻ điểm (ước tính 104 cặp/câu), 86 giây với câu không có câu cùng ý, bộ nhớ GPU cao nhất 8.1 GiB.
 
 ## Kiểm tra
 
