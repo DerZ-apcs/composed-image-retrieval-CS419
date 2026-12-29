@@ -21,7 +21,7 @@ python -m venv .venv-private && .venv-private/bin/pip install -r requirements-pr
   --depth 100 --core-top 30 --core-reps 2 --core-weight 0.35 --out submission.zip
 ```
 
-Các mục 1 đến 3.5 bên dưới là hệ thống giai đoạn đầu trên CIRR, không dùng trong bản nộp cuối.
+Các mục 1 đến 3.6 bên dưới là các hệ thống cho CIRR (public test), không dùng trong bản nộp cuối.
 
 ---
 
@@ -114,6 +114,25 @@ Cấu hình hiện tại (`configs/ensemble.yaml`, **1.77B params <= 4B**, chạ
    bash scripts/reproduce_phase1.sh
    ```
    *(Hoặc nếu đã tải sẵn weights `best_hn.pt` và `bge_vl_finetuned/` từ HuggingFace Hub về `artifacts/`, chỉ cần chạy thẳng `scripts/predict_codabench.py --config configs/ensemble.yaml --phase-dir public-inputs --train-phase-dir train-data --output-dir artifacts/codabench --zip-name submission_phase1_ensemble.zip`).*
+
+---
+
+## 3.6. Bản public tốt nhất: 0.7921 (3.76B)
+
+Hệ thống này khác bản nộp private. Điểm trên Codabench: R@1 0.6594, R@10 0.9483, mAP@10 0.7646. Public test là tập CIRR validation, cũng là tập dùng để chọn checkpoint và trọng số.
+
+| Bước | Thành phần | Code |
+|---|---|---|
+| 1 | P5: Qwen3-VL-Embedding-2B + LoRA train trên CIRR | `notebooks/01_train_lora_cirr.ipynb` |
+| 2 | P4: SigLIP2 + combiner | nhánh `exp/p4-ensemble-rerank` (`notebooks/p4/00` đến `03`) |
+| 3 | P3: BGE-VL-large fine-tune + combiner | nhánh `exp/p3-bge-ip2p` (`configs/bge_vl_p3.yaml`, `scripts/export_p3_outputs.py`) |
+| 4 | Ghép P5 + P4, được 0.7439 | cell 6 của notebook 01 |
+| 5 | Train và chạy RR-144 | `notebooks/02_train_rr144.ipynb` |
+| 6 | Train RR-224, ghép P5 + P4 + P3 với hai reranker | **không còn lưu notebook** |
+
+**Chưa tái tạo được trọn vẹn từ repo này:** nhóm chỉ còn checkpoint RR-224 và file nộp. Cách chạy suy luận với cả hai reranker (trên PinPoint) có trong `notebooks/07_dual_rerank.ipynb`; thiết lập train RR-224 được ghi trong `supplementary.pdf`.
+
+Trong bản nộp dạng zip, hai nhánh trên nằm ở `public_test_branches/`.
 
 ---
 
