@@ -1,11 +1,11 @@
 """Chạy trang demo ở localhost trên máy không có GPU mạnh. Chỉ cần Python 3.9+, không cài thêm gì.
 
-  python3 local.py https://xxx.trycloudflare.com    # tính trên Kaggle, mọi câu chạy xong được lưu vào recorded/
-  python3 local.py                                  # không cần Kaggle hay mạng: phát lại các câu đã lưu
+  python3 local.py LINK1 [LINK2]     # tính trên Kaggle (dùng link đầu tiên vào được), mọi câu chạy xong được lưu vào recorded/
+  python3 local.py                   # không cần Kaggle hay mạng: phát lại các câu đã lưu
 
 Khi phát lại, trang ghi rõ "Recorded results"; kết quả, thời gian và thứ tự các bước đúng như lúc chạy thật.
 """
-import argparse, hashlib, json, re, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, hashlib, json, re, socket, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -22,9 +22,38 @@ class Offline(Exception):
     pass
 
 
+# Một số nhà mạng không phân giải được tên miền của link tạm: khi đó hỏi thẳng 1.1.1.1 và 8.8.8.8 qua HTTPS.
+TUNNELS, FORCE, _lookup = (".trycloudflare.com", ".gradio.live"), set(), socket.getaddrinfo
+
+
+def resolve(host):
+    for url in ("https://1.1.1.1/dns-query", "https://8.8.8.8/resolve"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{url}?name={host}&type=A", headers={"Accept": "application/dns-json"}), timeout=8) as f:
+                ip = [a["data"] for a in json.loads(f.read()).get("Answer", []) if a["type"] == 1]
+            if ip:
+                return ip[0]
+        except (OSError, ValueError):
+            pass
+
+
+def lookup(host, *a, **k):
+    if isinstance(host, str) and host.endswith(TUNNELS):
+        try:
+            if host not in FORCE:
+                return _lookup(host, *a, **k)
+        except socket.gaierror:
+            pass
+        ip = resolve(host)
+        if ip:
+            return _lookup(ip, *a, **k)
+    return _lookup(host, *a, **k)
+
+
 class Bridge:
     def __init__(self, remote, store):
-        self.remote, self.dir = (remote or "").rstrip("/"), Path(store); self.sent, self.jobs, self.lock = {}, {}, threading.Lock()
+        self.remotes = [x.rstrip("/") for x in ([remote] if isinstance(remote, str) else remote or [])]; self.why = {}
+        self.remote, self.dir = (self.remotes or [""])[0], Path(store); self.sent, self.jobs, self.lock = {}, {}, threading.Lock()
         for d in ("img", "ref", "job"):
             (self.dir / d).mkdir(parents=True, exist_ok=True)
 
@@ -37,10 +66,13 @@ class Bridge:
                 return f.read()
         except urllib.error.HTTPError as e:
             if e.code >= 500 or "json" not in e.headers.get("Content-Type", ""):
-                raise Offline
+                self.why[self.remote] = f"link không còn nối tới Kaggle (mã {e.code})"; raise Offline
             d = json.loads(e.read()).get("detail"); raise Fail(e.code, d if isinstance(d, str) else "Request failed")
-        except (urllib.error.URLError, OSError):
-            raise Offline
+        except (urllib.error.URLError, OSError) as e:
+            host = urllib.parse.urlparse(self.remote).hostname or ""
+            if host.endswith(TUNNELS) and host not in FORCE:       # có thể nhà mạng trả về địa chỉ sai: thử lại với địa chỉ hỏi qua HTTPS
+                FORCE.add(host); return self.call(path, data, kind, timeout)
+            self.why[self.remote] = str(getattr(e, "reason", e)); raise Offline
 
     @staticmethod
     def write(p, b):
@@ -48,9 +80,14 @@ class Bridge:
 
     def status(self):
         f = self.dir / "status.json"; rec = [json.loads(p.read_text("utf8"))["query"] for p in sorted((self.dir / "job").glob("*.json"), key=lambda p: p.stat().st_mtime)]
-        try:
-            s = json.loads(self.call("/api/status", timeout=10)); self.write(f, json.dumps(s).encode())
-        except (Offline, Fail):
+        s = None
+        for x in [self.remote] + [x for x in self.remotes if x != self.remote]:
+            self.remote = x
+            try:
+                s = json.loads(self.call("/api/status", timeout=10)); self.write(f, json.dumps(s).encode()); break
+            except (Offline, Fail, ValueError):
+                pass
+        if s is None:
             if not (f.exists() and rec):
                 raise Fail(503, "Cannot reach the Kaggle server, and nothing has been recorded yet")
             s = json.loads(f.read_text("utf8")); s["mode"] = "recorded" if s["mode"] == "live" else s["mode"]
@@ -101,7 +138,7 @@ class Bridge:
                 except Fail as e:
                     if go or e.code != 404:
                         raise
-            job = {"t0": time.time(), "frames": [[0.0, first]]}; threading.Thread(target=self.follow, args=(job, first, q, f), daemon=True).start()
+            job = {"t0": time.time(), "frames": [[0.0, first]]}; job["th"] = threading.Thread(target=self.follow, args=(job, first, q, f), daemon=True); job["th"].start()
         except Offline:
             if not f.exists():
                 raise Fail(404, "This query was not recorded. Pick a recorded one, or connect to Kaggle.")
@@ -203,14 +240,16 @@ def handler(b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("remote", nargs="?", help="link trycloudflare.com do notebook 21_demo in ra; bỏ trống để phát lại"); ap.add_argument("--port", type=int, default=8000); ap.add_argument("--store", default=str(HERE / "recorded")); a = ap.parse_args()
-    if a.remote and not re.match(r"https?://", a.remote):
+    ap.add_argument("remote", nargs="*", help="các link do notebook 21_demo in ra; bỏ trống để phát lại"); ap.add_argument("--port", type=int, default=8000); ap.add_argument("--store", default=str(HERE / "recorded")); a = ap.parse_args()
+    if not all(re.match(r"https?://", x) for x in a.remote):
         ap.error("link phải bắt đầu bằng https://")
-    b = Bridge(a.remote, a.store)
+    socket.getaddrinfo = lookup; b = Bridge(a.remote, a.store)
     try:
         s = b.status(); print({"live": "Đã nối với Kaggle:", "recorded": "KHÔNG NỐI ĐƯỢC KAGGLE, phát lại câu đã lưu." if a.remote else "Phát lại câu đã lưu."}.get(s["mode"], "Dữ liệu mẫu:"), s["gpu"], "| đã lưu", len(s["recorded"]), "câu")
     except Fail:
         print("CHƯA CÓ KẾT NỐI và chưa lưu câu nào. Kiểm tra Cell 4 trên Kaggle còn chạy và link còn đúng.")
+    for x, w in b.why.items():
+        print("  không vào được", x, "|", w)
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), handler(b))
     except OSError:
