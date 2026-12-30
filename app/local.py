@@ -247,7 +247,7 @@ def main():
     try:
         s = b.status(); print({"live": "Đã nối với Kaggle:", "recorded": "KHÔNG NỐI ĐƯỢC KAGGLE, phát lại câu đã lưu." if a.remote else "Phát lại câu đã lưu."}.get(s["mode"], "Dữ liệu mẫu:"), s["gpu"], "| đã lưu", len(s["recorded"]), "câu")
     except Fail:
-        print("CHƯA CÓ KẾT NỐI và chưa lưu câu nào. Kiểm tra Cell 4 trên Kaggle còn chạy và link còn đúng.")
+        print("CHƯA CÓ KẾT NỐI và chưa lưu câu nào. Kiểm tra Cell 6 trên Kaggle còn chạy và link còn đúng.")
     for x, w in b.why.items():
         print("  không vào được", x, "|", w)
     try:
