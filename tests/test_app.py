@@ -78,3 +78,15 @@ def test_same_picture():
     a = Image.new("RGB", (300, 300), "white"); d = ImageDraw.Draw(a); d.ellipse([90, 90, 210, 210], fill="red"); c = Image.new("RGB", (300, 300), "white"); ImageDraw.Draw(c).ellipse([90, 90, 210, 210], fill="green")
     assert not E.same_picture(a, c)
     t = a.copy(); ImageDraw.Draw(t).rectangle([10, 10, 45, 45], fill="blue"); assert not E.same_picture(a, t)
+
+
+def test_same_photo_survives_crop_but_not_recolor():
+    pytest.importorskip("cv2"); rng = np.random.default_rng(1); im = Image.new("RGB", (400, 500), (230, 225, 215)); d = ImageDraw.Draw(im)
+    for _ in range(150):
+        x, y = rng.integers(0, 380), rng.integers(0, 480); w, h = rng.integers(8, 60, 2); d.rectangle([int(x), int(y), int(x + w), int(y + h)], fill=tuple(rng.integers(0, 255, 3).tolist()))
+    crop = im.crop((40, 60, 360, 480)).resize((512, 672)); screen = Image.new("RGB", (400, 700), "black"); screen.paste(im, (0, 100)); r, g, b = im.split()
+    f = E.features; assert E.same_photo(f(im), f(crop)) and E.same_photo(f(im), f(screen)) and not E.same_photo(f(im), f(Image.merge("RGB", (g, b, r)))) and not E.same_photo(f(im), f(im.transpose(Image.ROTATE_90).resize((400, 500)).transpose(Image.FLIP_LEFT_RIGHT)))
+
+
+def test_rewrites_drop_label():
+    assert E.parse_rewrites("Request: Smooth leather boots\nRevised Request: Leather version\n**Rewrite 3:** In leather\nShoes: smooth leather", "Make these smooth leather") == ["Smooth leather boots", "Leather version", "In leather"]

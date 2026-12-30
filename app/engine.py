@@ -53,7 +53,7 @@ def parse_rewrites(out, original, limit=3):
     """Lấy từng dòng, bỏ số thứ tự, câu trùng và câu dài bất thường."""
     seen, res = {original.strip().lower().rstrip(".")}, []
     for line in out.splitlines():
-        t = re.sub(r"^\s*(?:[-*•]|\d+[.):])\s*", "", line).strip().strip('"“”').strip()
+        t = re.sub(r"^\s*(?:[-*•]|\d+[.):])\s*", "", line); t = re.sub(r"^\W*(?:\w+\s+){0,2}(?:request|rewrite|query)\s*\d*\W*:\W*", "", t, flags=re.I).strip().strip('"“”').strip()
         k = t.lower().rstrip(".")
         if len(t) < 3 or k in seen or t.endswith(":") or len(t) > 3 * len(original) + 60:
             continue
@@ -68,6 +68,35 @@ def same_picture(a, b):
         return False
     x, y = (np.asarray(i.convert("RGB").resize((64, 64), Image.BOX), np.float32) for i in (a, b)); d = np.abs(x - y)
     return bool(d.mean() < 6 and np.percentile(d.max(2), 99) < 30)
+
+
+def features(im):
+    """Điểm đặc trưng ORB của ảnh thu về cạnh dài 320."""
+    import cv2
+    a = np.asarray(im.convert("RGB")); k = 320 / max(a.shape[:2]); a = cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    return (a, *cv2.ORB_create(1500, fastThreshold=7).detectAndCompute(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY), None))
+
+
+def same_photo(A, B):
+    """Cùng một bức ảnh nhưng bị cắt lại, thêm viền, chụp màn hình hoặc chỉnh sáng? Căn chỉnh B theo A rồi so phần chồng nhau.
+    Khung hình khác của cùng buổi chụp, hoặc cùng món đồ nhưng khác màu, thì không."""
+    import cv2
+    (a, ka, da), (b, kb, db) = A, B
+    if da is None or db is None or min(len(ka), len(kb)) < 20:
+        return False
+    M = [p[0] for p in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(db, da, k=2) if len(p) == 2 and p[0].distance < 0.8 * p[1].distance]
+    if len(M) < 100:
+        return False
+    T, ok = cv2.estimateAffinePartial2D(np.float32([kb[m.queryIdx].pt for m in M]), np.float32([ka[m.trainIdx].pt for m in M]), method=cv2.RANSAC, ransacReprojThreshold=3)
+    if T is None or ok.sum() < 250:
+        return False
+    size = a.shape[1], a.shape[0]; W = cv2.warpAffine(b, T, size); K = cv2.erode(cv2.warpAffine(np.full(b.shape[:2], 255, np.uint8), T, size), np.ones((5, 5))) > 250
+    if K.mean() < 0.4:
+        return False
+    x, y = (cv2.blur(i, (9, 9)).astype(np.float32)[K] for i in (a, W))
+    for c in range(3):          # bỏ khác biệt sáng tối đều trên cả ảnh
+        g, o = np.polyfit(y[::7, c], x[::7, c], 1); y[:, c] = np.clip(g * y[:, c] + o, 0, 255)
+    return bool(np.abs(x - y).max(1).mean() < 15)
 
 
 def fuse(q, others):
@@ -249,16 +278,21 @@ class Engine:
         return self.images / f"{self.ids[i]}.jpg"
 
     def copies(self, paths):
-        """Các ảnh trong kho là cùng một bức với ảnh gốc: so từng điểm ảnh với 12 ảnh gần nhất."""
+        """Các ảnh trong kho là cùng một bức với ảnh gốc: xét 24 ảnh gần nhất. Không có OpenCV thì chỉ bắt được bản giống hệt."""
         import torch
+        try:
+            import cv2  # noqa: F401
+        except ImportError:
+            cv2 = None
         out = set()
         for p in paths:
             with torch.inference_mode():
-                near = torch.topk(self._official([p], "", GAL) @ self.g["off"].T, min(12, len(self.ids)), 1).indices[0].tolist()
-            a = Image.open(p).convert("RGB")
+                near = torch.topk(self._official([p], "", GAL) @ self.g["off"].T, min(24, len(self.ids)), 1).indices[0].tolist()
+            a = Image.open(p).convert("RGB"); A = features(a) if cv2 else None
             for i in near:
                 try:
-                    if same_picture(a, Image.open(self.path(i))):
+                    b = Image.open(self.path(i)); b.load()
+                    if same_picture(a, b) or (cv2 and same_photo(A, features(b))):
                         out.add(i)
                 except OSError:
                     pass

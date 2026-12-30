@@ -344,7 +344,7 @@ document.addEventListener("paste", e => addFiles([...e.clipboardData.items].filt
 $("examples").insertAdjacentHTML("beforeend", EXAMPLES.map(t => `<button type="button">${t}</button>`).join(""));
 function showRecorded(list) {   // app/local.py: queries that can be replayed without the GPU server
   $("examples").innerHTML = "Recorded:"; state.recorded = list;
-  list.forEach((q, i) => { const b = document.createElement("button"); b.type = "button"; b.dataset.rec = i; b.textContent = (q.text || "(image only)") + (q.refs.length ? ` · ${q.refs.length} img` : ""); $("examples").append(b); });
+  list.forEach((q, i) => { const b = document.createElement("button"); b.type = "button"; b.dataset.rec = i; b.textContent = (q.text || "(image only)") + (q.refs.length ? ` · ${q.refs.length} img` : "") + (q.balance ? ` · closer to #${q.balance < 0 ? 1 : 2}` : "") + (q.paraphrase === false ? " · no rewording" : ""); $("examples").append(b); });
 }
 $("examples").onclick = e => {
   if (e.target.dataset.rec !== undefined) {

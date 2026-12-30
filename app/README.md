@@ -33,7 +33,7 @@ Mỗi câu chạy xong được lưu vào `app/recorded/`. Chạy `python3 app/l
 | Câu cùng ý | Có sẵn trong bộ test | Qwen3-VL-2B-Instruct tự viết 3 câu |
 | Hai judge chấm | Top 100 | Top 15 (chỉnh được 5-30) |
 | Core-Reranker | Top 30, tối đa 2 câu mỗi nhóm | Top 10, tắt mặc định |
-| Bản sao của ảnh gốc | Chỉ bỏ ảnh cùng mã | Bỏ cả ảnh giống hệt có mã khác |
+| Bản sao của ảnh gốc | Chỉ bỏ ảnh cùng mã | Bỏ cả ảnh giống hệt, bị cắt lại hoặc chụp màn hình |
 | Nghiêng về một trong hai ảnh gốc | Không có | Có, tắt mặc định |
 
 Các phần chỉ có trong demo chưa được đo điểm.
