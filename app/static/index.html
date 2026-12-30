@@ -273,10 +273,11 @@ async function loadStatus() {
   const el = $("mode");
   try {
     const s = await api("/api/status");
-    el.textContent = s.mode === "live" ? `Live · ${s.gpu}` : "Sample data · no model connected";
+    el.textContent = s.mode === "live" ? `Live · ${s.gpu}` : s.mode === "recorded" ? `Recorded results · real run on ${s.gpu}` : "Sample data · no model connected";
     el.className = "mock" + (s.mode === "live" ? " live" : "");
-    $("galleryText").textContent = s.mode === "live" ? `PinPoint · ${s.gallery.toLocaleString()} images` : `${s.gallery} sample images`;
+    $("galleryText").textContent = s.mode !== "sample" ? `PinPoint · ${s.gallery.toLocaleString()} images` : `${s.gallery} sample images`;
     $("coreField").hidden = !s.core;
+    if (s.recorded?.length) showRecorded(s.recorded);
     $("budget").hidden = !s.params_b;
     if (s.params_b) { $("budget").firstElementChild.style.width = s.params_b / 4 * 100 + "%"; $("budgetText").textContent = `${s.params_b.toFixed(2)}B of the 4B parameter limit (shared backbone)`; }
   } catch { el.textContent = "Server offline"; el.className = "mock off"; }
@@ -341,7 +342,19 @@ drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
 document.addEventListener("paste", e => addFiles([...e.clipboardData.items].filter(i => i.kind === "file").map(i => i.getAsFile())));
 
 $("examples").insertAdjacentHTML("beforeend", EXAMPLES.map(t => `<button type="button">${t}</button>`).join(""));
-$("examples").onclick = e => { if (e.target.tagName === "BUTTON") { $("query").value = e.target.textContent; $("query").focus(); } };
+function showRecorded(list) {   // app/local.py: queries that can be replayed without the GPU server
+  $("examples").innerHTML = "Recorded:"; state.recorded = list;
+  list.forEach((q, i) => { const b = document.createElement("button"); b.type = "button"; b.dataset.rec = i; b.textContent = (q.text || "(image only)") + (q.refs.length ? ` · ${q.refs.length} img` : ""); $("examples").append(b); });
+}
+$("examples").onclick = e => {
+  if (e.target.dataset.rec !== undefined) {
+    const q = state.recorded[+e.target.dataset.rec];
+    state.refs = q.refs.map(r => ({ ...r, name: r.gallery || r.upload, url: r.gallery ? thumb(r.gallery) : "/ref/" + r.upload })); renderRefs();
+    $("query").value = q.text; $("balance").value = q.balance || 0;
+    setCfg({ ...cfg(), rerank: q.rerank, weight: q.weight, cands: q.cands, paraphrase: q.paraphrase, core: q.core, hideCopies: q.hide_copies });
+    $("queryForm").requestSubmit(); return;
+  }
+  if (e.target.tagName === "BUTTON") { $("query").value = e.target.textContent; $("query").focus(); } };
 
 // ---------- search + results ----------
 async function runSearch(q, keep = true) {

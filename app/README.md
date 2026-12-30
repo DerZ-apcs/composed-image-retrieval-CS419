@@ -18,6 +18,14 @@ pip install -r requirements-private.txt fastapi uvicorn
 python -m app.server --fake        # mở http://127.0.0.1:8000
 ```
 
+Mở ở localhost, tính trên Kaggle (chỉ cần Python 3.9+):
+
+```bash
+python3 app/local.py https://xxx.trycloudflare.com   # link do Cell 4 của notebook in ra
+```
+
+Mỗi câu chạy xong được lưu vào `app/recorded/`. Chạy `python3 app/local.py` không kèm link để phát lại các câu đó khi Kaggle đã tắt; trang ghi rõ đây là kết quả đã lưu.
+
 ## Khác với bản nộp
 
 | | Bản nộp 0.2766 | Demo |
